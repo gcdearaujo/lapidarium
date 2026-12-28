@@ -1,0 +1,339 @@
+"""Ordem de leitura, parágrafos, títulos, listas, notas, cabeçalhos e rodapés.
+
+Nada aqui corrige, resume ou completa o texto: só reúne o que a página separou."""
+import re
+from collections import Counter, defaultdict
+from difflib import SequenceMatcher
+from statistics import median
+
+from . import paginacao
+from .leitura import Bloco
+
+MARCADOR = re.compile(r"^[•●▪◦‣■□○➢✓\uf0b7\uf0a7\uf0d8\uf02d]\s*")
+ITEM = re.compile(r"^(?:[-–—]\s|\(?[a-z]{1,2}\)\s|\(?\d{1,3}\)\s|\d{1,3}(?:\.\d{1,3})*[.\-–]?\s+(?=[A-ZÀ-Ý\"“])"
+                  r"|[IVXLC]{1,6}\s?[-–—.)]\s|(?:Art|§)\.?\s*\d+)")
+NUMERACAO = re.compile(r"^(\d{1,2}(?:\.\d{1,2})*)\.?\s*[-–—]?\s+\D|^([IVXL]{1,6})\s?[-–—.]\s*\S")
+ENCLITICOS = {"se", "me", "te", "lhe", "lhes", "nos", "vos", "lo", "la", "los", "las", "no", "na", "nas", "o", "a", "os", "as"}
+
+
+# ---------- da palavra à linha ----------
+
+def filas(itens):
+    """Agrupa os itens que estão na mesma altura, da esquerda para a direita."""
+    saida = []
+    for p in sorted(itens, key=lambda p: (p.y0 + p.y1) / 2):
+        if p.tipo == "palavra":
+            for f in reversed(saida[-2:]):
+                base = max(f, key=lambda q: q.y1 - q.y0)
+                comum = min(p.y1, base.y1) - max(p.y0, base.y0)
+                if base.tipo == "palavra" and comum >= 0.5 * min(p.y1 - p.y0, base.y1 - base.y0):
+                    f.append(p)
+                    break
+            else:
+                saida.append([p])
+        else:
+            saida.append([p])
+    for f in saida:
+        f.sort(key=lambda p: p.x0)
+    return saida
+
+
+def _colunas(fs):
+    """Procura uma calha vertical livre. Devolve (primeira fila, última + 1, posição) ou None."""
+    if len(fs) < 8:
+        return None
+    esq = min(p.x0 for f in fs for p in f)
+    dir_ = max(p.x1 for f in fs for p in f)
+    largura = dir_ - esq
+    if largura < 150:
+        return None
+    vaos = [[(-1e9, f[0].x0)] + [(a.x1, b.x0) for a, b in zip(f, f[1:]) if b.x0 - a.x1 >= 8] + [(f[-1].x1, 1e9)]
+            for f in fs]
+    melhor = None
+    x = esq + 0.25 * largura
+    while x <= esq + 0.75 * largura:
+        livres = [any(a <= x - 4 and x + 4 <= b for a, b in v) for v in vaos]
+        i = 0
+        while i < len(fs):
+            if not livres[i]:
+                i += 1
+                continue
+            j = i
+            while j < len(fs) and livres[j]:
+                j += 1
+            if j - i >= 5 and (melhor is None or j - i > melhor[1] - melhor[0]):
+                e = [[p for p in f if p.x1 <= x] for f in fs[i:j]]
+                d = [[p for p in f if p.x0 >= x] for f in fs[i:j]]
+                e, d = [f for f in e if f], [f for f in d if f]
+                if len(e) >= 5 and len(d) >= 5:
+                    cheia = (median(f[-1].x1 - f[0].x0 for f in e) >= 0.6 * (x - min(f[0].x0 for f in e))
+                             and median(f[-1].x1 - f[0].x0 for f in d) >= 0.6 * (max(f[-1].x1 for f in d) - x))
+                    topo, fundo = max(e[0][0].y0, d[0][0].y0), min(e[-1][0].y1, d[-1][0].y1)
+                    menor = min(e[-1][0].y1 - e[0][0].y0, d[-1][0].y1 - d[0][0].y0)
+                    if cheia and fundo - topo >= 0.5 * menor:
+                        melhor = (i, j, x)
+            i = j
+        x += 4
+    if not melhor:
+        return None
+    i, j, x = melhor
+    passo = median(max(1, b[0].y0 - a[0].y0) for a, b in zip(fs[i:j], fs[i + 1:j]))
+    um_lado = lambda f: f[-1].x1 <= x or f[0].x0 >= x
+    while j - i > 8 and um_lado(fs[j - 1]) and fs[j - 1][0].y0 - fs[j - 2][0].y0 > 1.8 * max(passo, fs[j - 1][0].tamanho):
+        j -= 1                  # linha solta abaixo das colunas (número da página, por exemplo)
+    while j - i > 8 and fs[i + 1][0].y0 - fs[i][0].y0 > 1.8 * max(passo, fs[i][0].tamanho):
+        i += 1
+    return i, j, x
+
+
+def _ordenar(itens):
+    if not itens:
+        return []
+    fs = filas(itens)
+    c = _colunas(fs)
+    if c:
+        i, j, x = c
+        plano = lambda parte: [p for f in parte for p in f]
+        meio = plano(fs[i:j])
+        return (_ordenar(plano(fs[:i])) + _ordenar([p for p in meio if p.x1 <= x])
+                + _ordenar([p for p in meio if p.x0 >= x]) + _ordenar(plano(fs[j:])))
+    x0s, x1s = sorted(f[0].x0 for f in fs), sorted(f[-1].x1 for f in fs)
+    regiao = (x0s[len(x0s) // 10], x1s[-1 - len(x1s) // 10])
+    saida = []
+    for f in fs:
+        letras = sum(len(p.texto) for p in f)
+        tam = next(p.tamanho for p in sorted(f, key=lambda p: -len(p.texto)))
+        saida.append(Bloco("linha" if f[0].tipo == "palavra" else f[0].tipo, " ".join(p.texto for p in f),
+                           f[0].x0, min(p.y0 for p in f), f[-1].x1, max(p.y1 for p in f), tam,
+                           sum(len(p.texto) for p in f if p.negrito) > letras / 2, regiao=regiao))
+    return saida
+
+
+def linhas(palavras, laterais=()):
+    """Usada pelos leitores: transforma palavras com posição em linhas na ordem de leitura."""
+    saida = _ordenar(palavras)
+    for l in laterais:
+        saida.append(Bloco("lateral", " ".join(p.texto for p in l), min(p.x0 for p in l), min(p.y0 for p in l),
+                           max(p.x1 for p in l), max(p.y1 for p in l), l[0].tamanho))
+    return saida
+
+
+# ---------- cabeçalhos e rodapés ----------
+
+def _chave(texto):
+    t = re.sub(r"\d+", "#", " ".join(texto.lower().split()))
+    return " ".join("#" if paginacao.romano(p) else p for p in t.split())
+
+
+def suprimir_repetidos(doc):
+    """Retira a linha que se repete, na mesma posição, na maior parte das páginas."""
+    cheias = [p for p in doc.paginas if p.blocos]
+    grupos = defaultdict(list)
+    for pg in cheias:
+        for zona, b in paginacao.margens(pg):
+            grupos[zona, _chave(b.texto)].append((pg, b))
+    metade = {None: len(cheias), 0: sum(p.numero % 2 == 0 for p in cheias), 1: sum(p.numero % 2 for p in cheias)}
+    lugar = lambda zona, b: b.x0 if zona == "lateral" else b.y0
+
+    # a leitura por OCR varia um pouco: a linha quase igual acompanha o grupo dominante
+    fortes = [k for k, v in grupos.items() if len(v) >= max(3, 0.3 * len(cheias))]
+    for k in [k for k, v in grupos.items() if len(v) < 3]:
+        for f in fortes:
+            if f[0] == k[0] and len(k[1]) > 7 and abs(len(f[1]) - len(k[1])) <= 4 \
+                    and SequenceMatcher(None, f[1], k[1]).ratio() >= 0.87:
+                grupos[f] += grupos.pop(k)
+                break
+
+    for (zona, chave), ocorrencias in grupos.items():
+        meio = median(lugar(zona, b) for _, b in ocorrencias)
+        ocorrencias = [(p, b) for p, b in ocorrencias if abs(lugar(zona, b) - meio) <= 12]
+        quais = {p.numero for p, _ in ocorrencias}
+        por_lado = {None: len(quais), 0: sum(n % 2 == 0 for n in quais), 1: sum(n % 2 for n in quais)}
+        if not any(por_lado[l] >= 3 and por_lado[l] > metade[l] / 2 for l in metade):
+            continue
+        iguais = Counter(b.texto for _, b in ocorrencias)
+        for p, b in ocorrencias:
+            # número que muda de página para página só sai se já estiver na marca
+            numeros = re.findall(r"\w+", b.texto.lower())
+            if "#" in chave and iguais[b.texto] <= len(ocorrencias) / 2 and \
+                    not (p.impressa and p.impressa.lower() in numeros):
+                continue
+            p.blocos = [o for o in p.blocos if o is not b]
+
+
+# ---------- da linha ao parágrafo ----------
+
+def _maiusculas(t):
+    letras = [c for c in t if c.isalpha()]
+    return len(letras) >= 3 and all(c.isupper() for c in letras if c not in "ºª")
+
+
+def _centrada(l):
+    a, b = l.regiao
+    return l.x0 > a + 0.05 * (b - a) and abs((l.x0 + l.x1) - (a + b)) < 0.08 * (b - a)
+
+
+def _novo_paragrafo(bloco, p, l, passo, folga):
+    if l.tipo != "linha" or p.tipo != "linha":
+        return True
+    segue = p.texto[-1] not in ".!?:;" and l.texto[0].islower()
+    if l.regiao != p.regiao:    # virada de coluna
+        return not segue
+    a, b = l.regiao
+    larg = max(1, b - a)
+    if l.y0 < p.y0 or l.y0 - p.y0 > 1.45 * passo:
+        return True
+    if abs(l.tamanho - p.tamanho) > folga * max(l.tamanho, p.tamanho):
+        return True
+    if MARCADOR.match(l.texto) or (ITEM.match(l.texto) and not segue):
+        return True
+    if _centrada(l) and _centrada(p) and l.negrito == p.negrito and _maiusculas(l.texto) == _maiusculas(p.texto):
+        return False
+    curta = p.x1 < b - 0.15 * larg
+    if curta and (p.texto[-1] in ".!?:;" or p.x1 < b - 0.35 * larg and not segue):
+        return True
+    if curta and (p.negrito != l.negrito or _maiusculas(p.texto) and not _maiusculas(l.texto)):
+        return True
+    item = MARCADOR.match(bloco[0].texto) or ITEM.match(bloco[0].texto)
+    recuo = l.x0 - p.x0 > max(8, 0.02 * larg) and p.x0 <= a + 5
+    return recuo and not item and not segue
+
+
+def _emendar(a, b, vocabulario):
+    """Junta duas linhas; a palavra partida por hífen volta a ser inteira."""
+    if a.endswith("\u00ad"):
+        return a[:-1] + b
+    m = re.search(r"([^\W\d_]+)-$", a)
+    n = re.match(r"[^\W\d_]+", b)
+    if not (m and n and b[0].islower()):
+        return a + ("" if a.endswith("-") and n else " ") + b
+    ini, fim = m[1].lower(), n[0].lower()
+    if ini + fim in vocabulario:
+        return a[:-1] + b
+    if f"{ini}-{fim}" in vocabulario or (fim in ENCLITICOS and re.search(r"[rmáéêíóôu]$", ini) and len(ini) > 2):
+        return a + b
+    return a[:-1] + b
+
+
+def _vocabulario(doc):
+    v = set()
+    for p in doc.paginas:
+        for b in p.blocos:
+            palavras = re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", b.texto.lower())
+            if b.texto.endswith("-") and palavras:
+                palavras.pop()
+            v.update(palavras)
+    return v
+
+
+def _corpo(ls):
+    c = Counter()
+    for l in ls:
+        c[round(l.tamanho * 2) / 2] += len(l.texto)
+    return c.most_common(1)[0][0] if c else 0
+
+
+def _paragrafos(pg, vocabulario, corpo):
+    ls = pg.blocos
+    folga = 0.4 if pg.ocr else 0.12
+    comuns = [l for l in ls if l.tipo == "linha"]
+    passos = [b.y0 - a.y0 for a, b in zip(comuns, comuns[1:])
+              if a.regiao == b.regiao and 0.8 * b.tamanho < b.y0 - a.y0 < 2.7 * b.tamanho]
+    passo = median(passos) if passos else 1.3 * (comuns[0].tamanho if comuns else 12)
+    grupos = []
+    for l in ls:
+        if grupos and not _novo_paragrafo(grupos[-1], grupos[-1][-1], l, passo, folga):
+            grupos[-1].append(l)
+        else:
+            grupos.append([l])
+    saida = []
+    for g in grupos:
+        texto = g[0].texto
+        for l in g[1:]:
+            texto = _emendar(texto, l.texto, vocabulario)
+        p = g[0]
+        tipo = {"linha": "paragrafo", "lateral": "paragrafo"}.get(p.tipo, p.tipo)
+        if tipo == "paragrafo":
+            if MARCADOR.match(texto):
+                tipo, texto = "item", "- " + MARCADOR.sub("", texto)
+            elif not pg.ocr and p.tipo == "linha" and p.tamanho < 0.88 * corpo and p.y0 > pg.altura / 2 \
+                    and re.match(r"^(\d{1,3}|\*+)\s*\S", texto):
+                tipo = "nota"
+            elif ITEM.match(texto):
+                tipo = "item"
+        saida.append(Bloco(tipo, texto, min(l.x0 for l in g), p.y0, max(l.x1 for l in g), g[-1].y1, p.tamanho,
+                           all(l.negrito for l in g), regiao=p.regiao))
+        saida[-1].linhas = len(g)
+        saida[-1].lateral = p.tipo == "lateral"
+    pg.blocos = saida
+
+
+def _virada(doc, vocabulario):
+    """A palavra partida na virada fica inteira na página em que começou."""
+    corrido = lambda b: b.tipo in ("paragrafo", "item") and not b.lateral
+    for a, b in zip(doc.paginas, doc.paginas[1:]):
+        fim = next((x for x in reversed(a.blocos) if corrido(x)), None)
+        ini = b.blocos[0] if b.blocos and corrido(b.blocos[0]) else None
+        if not fim or not ini or not re.search(r"[^\W\d_][-\u00ad]$", fim.texto) or not ini.texto[0].islower():
+            continue
+        palavra, _, resto = ini.texto.partition(" ")
+        fim.texto = _emendar(fim.texto, palavra, vocabulario)
+        ini.texto = resto
+        if not resto:
+            b.blocos.remove(ini)
+
+
+# ---------- títulos ----------
+
+def _titulos(doc, corpo):
+    """Devolve [(nível, título, página, bloco ou None)]."""
+    simples = lambda t: re.sub(r"\W+", "", t).lower()
+    if len(doc.marcadores) >= 2:
+        saida, usados = [], set()
+        for nivel, titulo, n in doc.marcadores:
+            alvo = simples(titulo)
+            bloco = next((b for b in doc.paginas[n - 1].blocos
+                          if alvo and simples(b.texto) == alvo and id(b) not in usados), None)
+            if bloco:
+                usados.add(id(bloco))
+                bloco.tipo, bloco.nivel = "titulo", min(nivel, 5)
+            saida.append((nivel, titulo, n, bloco))
+        return saida
+    todos = [(p, b) for p in doc.paginas for b in p.blocos]
+    letras = sum(len(b.texto) for _, b in todos) or 1
+    negrito_raro = sum(len(b.texto) for _, b in todos if b.negrito) < 0.4 * letras
+    achados = []
+    for p, b in todos:
+        t = b.texto
+        if b.tipo not in ("paragrafo", "item") or b.lateral or len(t) > 200 or b.linhas > 3 \
+                or t[-1] in ".;,:" or t.startswith("- ") or sum(c.isalpha() for c in t) < 3:
+            continue
+        num, caixa = NUMERACAO.match(t), _maiusculas(t)
+        grande = b.tamanho / corpo if corpo and not p.ocr else 1
+        if grande >= 1.15 or (len(t) <= 120 and caixa and num) \
+                or (negrito_raro and b.negrito and len(t) <= 120 and (num or caixa or t[0].isupper())):
+            achados.append((p, b, round(b.tamanho) if grande >= 1.15 else 0, num))
+    tamanhos = sorted({a[2] for a in achados if a[2]}, reverse=True)
+    saida = []
+    for p, b, tam, num in achados:
+        if tam:
+            nivel = min(tamanhos.index(tam) + 1, 3)
+        else:
+            nivel = min(len(tamanhos), 3) + 1 + (num[1].count(".") if num and num[1] else 0)
+        b.tipo, b.nivel = "titulo", min(nivel, 5)
+        saida.append((b.nivel, b.texto, p.numero, b))
+    return saida
+
+
+def tratar(doc, suprimir=True):
+    """Transforma as linhas do leitor em blocos finais. Devolve os títulos para o sumário."""
+    paginacao.numerar(doc)      # antes da supressão: o número está no cabeçalho ou no rodapé
+    if suprimir:
+        suprimir_repetidos(doc)
+    vocabulario = _vocabulario(doc)
+    nativas = [l for p in doc.paginas if not p.ocr for l in p.blocos if l.tipo == "linha"]
+    corpo = _corpo(nativas)
+    for p in doc.paginas:
+        _paragrafos(p, vocabulario, corpo)
+    _virada(doc, vocabulario)
+    return _titulos(doc, corpo)

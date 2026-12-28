@@ -1,0 +1,46 @@
+from apoio import BASE, imagem, paragrafo, texto_da_pagina
+
+
+def test_cabecalho_e_rodape_suprimidos(criar, converter):
+    def desenhar(c, n):
+        c.drawString(70, 805, "Oficina de Lapidação Aurora")
+        c.drawString(70, 40, "Caderno de estudos")
+        c.drawRightString(525, 40, f"Página {n}")
+        paragrafo(c, f"Relato{n} da oficina. " + BASE)
+    arquivo = criar(desenhar, 6)
+    md = converter(arquivo)
+    assert "Lapidação Aurora" not in md and "Caderno de estudos" not in md and "Página 3" not in md
+    assert "[p. 3 | impressa: 3]" in md
+    for n in range(1, 7):
+        assert f"Relato{n} da oficina." in texto_da_pagina(md, n) and "prepara o disco." in texto_da_pagina(md, n)
+    assert converter(arquivo, suprimir_repetidos=False).count("Oficina de Lapidação Aurora") >= 6
+
+
+def test_duas_colunas(criar, converter):
+    def desenhar(c, n):
+        c.drawCentredString(297, 760, "Notas sobre o corte das pedras, em duas colunas de texto corrido e contínuo")
+        paragrafo(c, "Inicioesquerda " + BASE * 2 + "Fimesquerda.", x=60, largura=220)
+        paragrafo(c, "Iniciodireita " + BASE * 2 + "Fimdireita.", x=315, largura=220, y=717)
+    md = converter(criar(desenhar, 1))
+    pos = [md.index(p) for p in ("Notas sobre", "Inicioesquerda", "Fimesquerda", "Iniciodireita", "Fimdireita")]
+    assert pos == sorted(pos)
+    assert BASE.strip() in md
+
+
+def test_ocr_e_pagina_mista(criar, converter):
+    def desenhar(c, n):
+        if n == 1:
+            c.drawImage(imagem(["A coleção reúne vinte pedras raras", "guardadas no armário da oficina",
+                                "e descritas no inventário antigo"]), 0, 0, 595, 842)
+        else:
+            paragrafo(c, "Granada vermelha no texto nativo. " + BASE)
+            c.drawImage(imagem(["Turmalina azul dentro da imagem", "com legenda escrita à mão livre"], 1400, 500),
+                        70, 300, 450, 160)
+            c.drawString(90, 320, "Carimbo sobreposto")
+    md = converter(criar(desenhar, 2))
+    p1, p2 = texto_da_pagina(md, 1), texto_da_pagina(md, 2)
+    assert "vinte pedras raras" in p1 and "inventário antigo" in p1
+    assert "Turmalina azul" in p2
+    for trecho in ("Granada vermelha", "prepara o disco", "Carimbo sobreposto", "Turmalina"):
+        assert p2.count(trecho) == 1
+    assert "paginas_com_ocr: 2 (1-2)" in md
