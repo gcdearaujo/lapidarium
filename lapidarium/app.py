@@ -121,19 +121,16 @@ class Api:
 
     # ---- janela ----
     def _barra_de_titulo(self):
-        try:
-            alca = ctypes.c_void_p(self._janela.native.Handle.ToInt64())
+        """Só o fluxo da própria janela mexe nela: de fora, as duas partes podem esperar uma pela outra."""
+        def aplicar():
             valor = ctypes.c_int(_escuro(config.carregar()["tema"]))
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(alca, 20, ctypes.byref(valor), ctypes.sizeof(valor))
-        except (AttributeError, OSError):
-            pass
-
-    def _ao_mostrar(self):
-        self._barra_de_titulo()
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(formulario.Handle.ToInt64()), 20,
+                                                       ctypes.byref(valor), ctypes.sizeof(valor))
         try:
-            from System.Drawing import Icon
-            self._janela.native.Icon = Icon(str(caminhos.ASSETS / "lapidarium.ico"))
-        except Exception:           # sem ícone, o programa funciona do mesmo jeito
+            from System import Action
+            formulario = self._janela.native
+            formulario.BeginInvoke(Action(aplicar))
+        except Exception:           # sem a cor na barra, o programa funciona do mesmo jeito
             pass
 
     def _ao_carregar(self):
@@ -150,7 +147,7 @@ def abrir():
         "Lapidarium", url=(caminhos.UI / "index.html").as_uri(), js_api=api, width=1040, height=760, min_size=(720, 520),
         background_color="#202024" if _escuro(config.carregar()["tema"]) else "#FAF9F5", text_select=True)
     api._janela = janela
-    janela.events.shown += api._ao_mostrar
+    janela.events.shown += api._barra_de_titulo
     janela.events.loaded += api._ao_carregar
     janela.events.closing += api._fila.cancelar_tudo
-    webview.start(gui="edgechromium")
+    webview.start(gui="edgechromium", icon=str(caminhos.ASSETS / "lapidarium.ico"))

@@ -1,5 +1,9 @@
 # Registro de versões
 
+## Ainda sem versão
+
+- Corrigido o travamento que podia ocorrer ao abrir o programa.
+
 ## 0.9.0 — 28/12/2026
 
 Primeira versão.
