@@ -42,7 +42,7 @@ def _tem_janela(pid):
 
 
 def _encerrar(pid):
-    subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], creationflags=_SEM_JANELA,
+    subprocess.run([caminhos.do_sistema("taskkill.exe"), "/T", "/F", "/PID", str(pid)], creationflags=_SEM_JANELA,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -78,7 +78,7 @@ def _microsoft(modo, copia, pasta, extensao, prazo, cancelar, compartilhar=False
     saida, controle = pasta / f"ms{extensao}", pasta / "controle"
     shutil.rmtree(controle, ignore_errors=True)
     controle.mkdir()
-    codigo = _executar(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+    codigo = _executar([caminhos.do_sistema("WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                         str(caminhos.SCRIPT_OFFICE), "-Modo", modo, "-Entrada", str(copia), "-Saida", str(saida),
                         "-Controle", str(controle), "-Compartilhar", "sim" if compartilhar else "nao"],
                        prazo, cancelar, controle)
@@ -194,7 +194,7 @@ def converter(caminho, modo, pasta, cancelar):
     for meio in meios:
         try:
             return meio()
-        except (_Falhou, zipfile.BadZipFile, KeyError, ElementTree.ParseError):
+        except (_Falhou, FileNotFoundError, zipfile.BadZipFile, KeyError, ElementTree.ParseError):
             continue
     raise ErroLeitura("Não foi possível abrir este arquivo. Veja se ele abre normalmente e se não tem senha.")
 

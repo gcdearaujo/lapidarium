@@ -42,6 +42,11 @@ def saida_padrao():
     return documentos() / "Lapidarium"
 
 
+def do_sistema(nome):
+    """Endereço completo de um programa do Windows, sem depender do caminho de busca."""
+    return str(Path(os.environ.get("SystemRoot") or "C:/Windows") / "System32" / nome)
+
+
 def aplicativo(exe):
     """Endereço de um aplicativo do Office, pelo registro do Windows, ou None."""
     for raiz in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
