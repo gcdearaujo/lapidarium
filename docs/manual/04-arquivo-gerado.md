@@ -25,6 +25,7 @@ O primeiro número é a posição da página no arquivo: a que aparece no leitor
 | `[slide 3]` | Começo do slide 3 de uma apresentação |
 | `[aba 2: Receitas \| linhas 1-50]` | Linhas 1 a 50 da segunda aba de uma planilha |
 | `[leitura duvidosa: confiança 58%]` | O OCR teve dificuldade; confira no original |
+| `[pode haver texto não lido nesta página]` | Ficou letra sem ler, por exemplo sob um carimbo; confira no original |
 | `[sem texto legível]` | Há uma imagem na página, mas nada pôde ser lido |
 
 Antes de gravar, o programa confere se todas as páginas estão lá, na ordem, sem falta nem repetição. Se a conferência falhar, o arquivo não é entregue.

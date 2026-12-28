@@ -1,5 +1,15 @@
 # Registro de versões
 
+## 1.0.1 — 28/12/2026
+
+- Páginas digitalizadas tortas são endireitadas antes da leitura. Até aqui, com cerca de 1 grau de inclinação, trechos da mesma linha saíam trocados, sem aviso.
+- Texto sob carimbo ou marca-d'água deixa de se perder: quando sobra letra sem ler, a página é lida de novo com o fundo limpo, e uma leitura completa a outra.
+- Fotografia de documento: as linhas curvas deixam de se misturar.
+- Tabela sem moldura e ficha de cadastro saem linha a linha. Até aqui, podiam ser tomadas por duas colunas de texto, o que separava, por exemplo, a data do valor.
+- Novo aviso `[pode haver texto não lido nesta página]`, quando nem a segunda leitura resolve.
+- Os sinais "§" e "ª", que os dados de português do OCR não têm, voltam a sair certos ("8 1º" passa a "§ 1º"; "1º Vara", a "1ª Vara"). A troca só é feita quando o contexto não deixa dúvida.
+- O leitor óptico pode ser usado por outros programas, sem janela (`lapidarium/motor.py`).
+
 ## 1.0.0 — 28/12/2026
 
 - Instalador para Windows, que já traz o Tesseract, os idiomas e o modelo: dispensa Python, internet e senha de administrador.

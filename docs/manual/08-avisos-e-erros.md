@@ -18,7 +18,7 @@ Quando um documento não pode ser convertido, a fila mostra o motivo, e os demai
 
 ## Muitas páginas com leitura duvidosa
 
-Isso acontece com cópias claras, tortas ou manchadas. Se puder, digitalize de novo, em preto e branco ou tons de cinza, com 300 pontos por polegada.
+Isso acontece com cópias claras ou manchadas. Se puder, digitalize de novo, em tons de cinza, com 300 pontos por polegada. Fotografia de documento sai pior que digitalização: fotografe de frente, com boa luz e sem sombra.
 
 ## O texto do PDF saiu com letras trocadas
 

@@ -21,6 +21,7 @@ class Bloco:
     nivel: int = 0
     regiao: tuple = (0, 0)      # margens da coluna a que a linha pertence
     fonte: str = ""
+    palavras: list = field(default_factory=list, repr=False, compare=False)     # só nas linhas que saem do leitor
 
 
 @dataclass
@@ -34,6 +35,7 @@ class Palavra:
     negrito: bool = False
     tipo: str = "palavra"       # ou "tabela"/"linha_tabela": item que não se divide
     fonte: str = ""
+    linha: int = 0              # no OCR, a linha que o Tesseract reconheceu (de 1 em diante)
 
 
 @dataclass

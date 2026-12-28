@@ -19,7 +19,9 @@ RECURSOS = RAIZ / "recursos"          # vai no instalador; fora do git
 MODELO = RECURSOS / "modelo"
 PASTA_DE_LICENCAS = RECURSOS / "licencas"
 TESSDATA = RECURSOS / "tessdata"
-if not (TESSDATA / "osd.traineddata").is_file():    # sem os recursos: os idiomas são baixados para a pasta de dados
+if os.environ.get("LAPIDARIUM_TESSDATA"):        # quem usa só o leitor (motor.py) indica o endereço
+    TESSDATA = Path(os.environ["LAPIDARIUM_TESSDATA"])
+elif not (TESSDATA / "osd.traineddata").is_file():    # sem os recursos: os idiomas são baixados para a pasta de dados
     TESSDATA = DADOS / "tessdata"
 MANUAL = RAIZ / "docs" / "manual"
 MANUAL_PDF = RECURSOS / "Manual-do-Lapidarium.pdf"
@@ -70,9 +72,9 @@ def libreoffice():
 
 def tesseract():
     """Endereço do tesseract.exe: primeiro o que acompanha o programa. Ou None."""
-    exe = RECURSOS / "tesseract" / "tesseract.exe"
-    if exe.is_file():
-        return exe
+    for exe in (Path(os.environ.get("LAPIDARIUM_TESSERACT") or "?"), RECURSOS / "tesseract" / "tesseract.exe"):
+        if exe.is_file():
+            return exe
     for base in ("ProgramFiles", "ProgramFiles(x86)"):
         exe = Path(os.environ.get(base) or "C:/") / "Tesseract-OCR" / "tesseract.exe"
         if exe.is_file():

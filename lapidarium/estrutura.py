@@ -22,6 +22,8 @@ ENCLITICOS = {"se", "me", "te", "lhe", "lhes", "nos", "vos", "lo", "la", "los", 
 
 def filas(itens):
     """Agrupa os itens que estão na mesma altura, da esquerda para a direita."""
+    if itens and all(p.linha for p in itens):
+        return _filas_do_ocr(itens)
     saida = []
     for p in sorted(itens, key=lambda p: (p.y0 + p.y1) / 2):
         if p.tipo == "palavra":
@@ -38,6 +40,41 @@ def filas(itens):
     for f in saida:
         f.sort(key=lambda p: p.x0)
     return saida
+
+
+def _filas_do_ocr(itens):
+    """Parte das linhas do Tesseract e só junta os pedaços vizinhos que estão na mesma altura. Na fotografia, em que as
+    linhas saem curvas, comparar palavra com palavra na página inteira misturaria uma linha com a outra."""
+    grupos = defaultdict(list)
+    for p in itens:
+        grupos[p.linha].append(p)
+    pedacos = [sorted(g, key=lambda p: p.x0) for g in grupos.values()]
+    meio = lambda p: (p.y0 + p.y1) / 2
+    longas = [(meio(g[-1]) - meio(g[0])) / (g[-1].x0 - g[0].x0) for g in pedacos if g[-1].x0 - g[0].x0 > 150]
+    queda = median(longas) if len(longas) >= 3 else 0       # o quanto as linhas descem, em média, da esquerda para a direita
+    altura = lambda g: median(meio(p) - queda * p.x0 for p in g)
+    saida = []
+    for g in sorted(pedacos, key=altura):
+        for f in reversed(saida):
+            antes, depois = [p for p in f if p.x1 <= g[0].x0 + 2], [p for p in f if p.x0 >= g[-1].x1 - 2]
+            if len(antes) + len(depois) < len(f):
+                continue
+            pares = [(p, g[0]) for p in antes[-1:]] + [(g[-1], p) for p in depois[:1]]
+            if all(min(a.y1, b.y1 - queda * (b.x0 - a.x1)) - max(a.y0, b.y0 - queda * (b.x0 - a.x1))
+                   >= 0.5 * min(a.y1 - a.y0, b.y1 - b.y0) for a, b in pares):
+                f.extend(g)
+                f.sort(key=lambda p: p.x0)
+                break
+        else:
+            saida.append(g)
+    return sorted(saida, key=altura)
+
+
+def _corrido(fs):
+    """Texto corrido tem várias palavras seguidas; na tabela sem moldura e na ficha, um vão grande separa cada uma ou duas.
+    Dividir a tabela em colunas separaria a data do valor."""
+    vaos = sum(b.x0 - a.x1 > 1.5 * max(a.tamanho, b.tamanho) for f in fs for a, b in zip(f, f[1:]))
+    return sum(len(p.texto.split()) for f in fs for p in f) >= 3.5 * (len(fs) + vaos)
 
 
 def _colunas(fs):
@@ -72,7 +109,7 @@ def _colunas(fs):
                              and median(f[-1].x1 - f[0].x0 for f in d) >= 0.6 * (max(f[-1].x1 for f in d) - x))
                     topo, fundo = max(e[0][0].y0, d[0][0].y0), min(e[-1][0].y1, d[-1][0].y1)
                     menor = min(e[-1][0].y1 - e[0][0].y0, d[-1][0].y1 - d[0][0].y0)
-                    if cheia and fundo - topo >= 0.5 * menor:
+                    if cheia and _corrido(e) and _corrido(d) and fundo - topo >= 0.5 * menor:
                         melhor = (i, j, x)
             i = j
         x += 4
@@ -111,7 +148,7 @@ def _ordenar(itens):
         saida.append(Bloco("linha" if f[0].tipo == "palavra" else f[0].tipo, " ".join(p.texto for p in f),
                            f[0].x0, min(p.y0 for p in f), f[-1].x1, max(p.y1 for p in f), tam,
                            sum(len(p.texto) for p in f if p.negrito) > letras / 2, regiao=regiao,
-                           fonte=fontes.most_common(1)[0][0]))
+                           fonte=fontes.most_common(1)[0][0], palavras=f))
     return saida
 
 

@@ -18,7 +18,7 @@ logging.getLogger("pdfminer").setLevel(logging.CRITICAL)
 logging.getLogger("pypdfium2").setLevel(logging.CRITICAL)
 
 AREA_RELEVANTE = 0.03       # fração da página a partir da qual uma imagem importa
-MAX_PIXELS = 26_000_000     # A4 a 300 dpi tem cerca de 9 milhões
+AVISO_FALTA = "[pode haver texto não lido nesta página]"
 _pdfium = threading.Lock()  # o PDFium não admite chamadas simultâneas
 
 
@@ -173,7 +173,7 @@ def _invisivel(pagina):
 
 def _imagem(pagina, dpi):
     l, a = pagina.get_size()
-    dpi = min(dpi, 72 * (MAX_PIXELS / max(1, l * a)) ** 0.5)
+    dpi = min(dpi, 72 * (ocr.MAX_PIXELS / max(1, l * a)) ** 0.5)
     return pagina.render(scale=dpi / 72, grayscale=True).to_pil().convert("L"), dpi
 
 
@@ -260,7 +260,7 @@ def ler(caminho, opcoes, andamento=lambda feitas, total: None, cancelar=None):
             try:
                 inteira = recortes[0][0] is None
                 soma = peso = 0
-                for area, img in recortes:
+                for ordem, (area, img) in enumerate(recortes):
                     if cancelar.is_set():
                         raise Cancelado
                     chave = hashlib.sha1(img.tobytes()).digest() if area else None
@@ -269,7 +269,7 @@ def ler(caminho, opcoes, andamento=lambda feitas, total: None, cancelar=None):
                         achado = ocr.ler(img, opcoes["idioma"], dpi, cancelar)
                         if area:
                             vistas[chave] = achado
-                    lidas, conf, tamanho = achado
+                    lidas, conf, tamanho, falta, _ = achado
                     if inteira:
                         pagina.largura, pagina.altura = tamanho
                         pagina.ocr = True
@@ -282,8 +282,11 @@ def ler(caminho, opcoes, andamento=lambda feitas, total: None, cancelar=None):
                                         < 0.4 * pagina.largura * pagina.altura):
                         pagina.avisos.append("[imagem sem texto legível]")
                         continue
+                    if falta and AVISO_FALTA not in pagina.avisos:
+                        pagina.avisos.append(AVISO_FALTA)
                     ox, oy = area[:2] if area else (0, 0)
-                    palavras = palavras + [Palavra(p.texto, p.x0 + ox, p.y0 + oy, p.x1 + ox, p.y1 + oy, p.tamanho)
+                    palavras = palavras + [Palavra(p.texto, p.x0 + ox, p.y0 + oy, p.x1 + ox, p.y1 + oy, p.tamanho,
+                                                   linha=p.linha + 10000 * ordem)
                                            for p in lidas]
                     n = sum(len(p.texto) for p in lidas)
                     soma, peso = soma + conf * n, peso + n

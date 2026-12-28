@@ -20,6 +20,10 @@ Não. Só sai o texto que houver dentro delas.
 
 Muito mal. O reconhecimento foi feito para letra impressa. Trechos manuscritos costumam receber o aviso de leitura duvidosa.
 
+## O programa corrige o texto que lê?
+
+Não. A única troca é a de dois sinais que o reconhecimento em português não conhece: o "§", que sairia como 8, e o "ª", que sairia como "º". Ela só é feita quando as palavras em volta não deixam dúvida.
+
 ## Posso converter vários documentos de uma vez?
 
 Sim. Arraste todos juntos. Eles entram na fila e são tratados um por vez.
