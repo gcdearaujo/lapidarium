@@ -76,7 +76,8 @@ def _extrair(pg, dx, dy, **opcoes):
     for w in pg.extract_words(x_tolerance_ratio=0.17, return_chars=True, **opcoes):
         ch = w["chars"]
         saida.append(Palavra(w["text"], w["x0"] - dx, w["top"] - dy, w["x1"] - dx, w["bottom"] - dy,
-                             sorted(c["size"] for c in ch)[len(ch) // 2], _negrito(ch)))
+                             sorted(c["size"] for c in ch)[len(ch) // 2], _negrito(ch),
+                             fonte=ch[len(ch) // 2]["fontname"]))
     return saida
 
 

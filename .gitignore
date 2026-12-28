@@ -6,3 +6,6 @@ comandos/
 *.pdf
 *.traineddata
 *.tmp
+recursos/
+build/
+dist/

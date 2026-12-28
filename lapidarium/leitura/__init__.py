@@ -20,6 +20,7 @@ class Bloco:
     negrito: bool = False
     nivel: int = 0
     regiao: tuple = (0, 0)      # margens da coluna a que a linha pertence
+    fonte: str = ""
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Palavra:
     tamanho: float
     negrito: bool = False
     tipo: str = "palavra"       # ou "tabela"/"linha_tabela": item que não se divide
+    fonte: str = ""
 
 
 @dataclass

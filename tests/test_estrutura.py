@@ -69,3 +69,26 @@ def test_palavra_com_confianca_zero_e_conservada(monkeypatch):
     linhas = [["5", *"1 1 1 1 1 10 10 50 12".split(), conf, t] for conf, t in (("0.0", "AB144x"), ("95.0", "rubi"), ("0.0", "~"))]
     monkeypatch.setattr(ocr, "_tesseract", lambda *a: "\n".join("\t".join(l) for l in [topo, *linhas]))
     assert [p[0] for p in ocr._palavras(None, "por", 300, threading.Event())[0]] == ["AB144x", "rubi"]
+
+
+def test_titulos_em_maiusculas_e_por_fonte(criar, converter):
+    def desenhar(c, n):
+        if n == 1:
+            y = paragrafo(c, BASE)
+            c.drawString(70, y - 10, "VISÃO GERAL")
+            y = paragrafo(c, BASE * 6, y=y - 30)
+            c.setFont("Times-Roman", 11)
+            c.drawString(70, y - 10, "Cadastro das pedras")
+            c.setFont("Helvetica", 11)
+            y = paragrafo(c, BASE, y=y - 30)
+            for i, l in enumerate(["ANA TOPÁZIO", "BRUNO RUBI", "CARLA SAFIRA"]):
+                c.drawCentredString(297, y - 40 - 15 * i, l)
+        else:
+            c.drawImage(imagem(["A coleção reúne vinte pedras raras guardadas na oficina.", "", "CADASTRO DE PEÇAS", "",
+                                "O armário fica fechado durante a noite inteira, e o", "mestre guarda a chave no caderno."],
+                               letra=40), 0, 0, 595, 842)
+    md = converter(criar(desenhar, 2))
+    sumario = md[md.index("## Sumário"):md.index("## Texto")]
+    for titulo in ("VISÃO GERAL (p. 1", "Cadastro das pedras (p. 1", "CADASTRO DE PEÇAS (p. 2"):
+        assert titulo in sumario
+    assert "TOPÁZIO" not in sumario and "SAFIRA" not in sumario and sumario.count("\n- ") == 3

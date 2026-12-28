@@ -14,6 +14,7 @@ ALINEA = re.compile(r"^(?:\(?[a-z]{1,2}\)|[-–—*])\s")
 ITEM = re.compile(r"^(?:[-–—]\s|\(?[a-z]{1,2}\)\s|\(?\d{1,3}\)\s|\d{1,3}(?:\.\d{1,3})*[.\-–]?\s+(?=[A-ZÀ-Ý\"“])"
                   r"|[IVXLC]{1,6}\s?[-–—.)]\s|(?:Art|§)\.?\s*\d+)")
 NUMERACAO = re.compile(r"^(\d{1,2}(?:\.\d{1,2})*)\.?\s*[-–—]?\s+\D|^([IVXL]{1,6})\s?[-–—.]\s*\S")
+FONTE_RARA = 0.2            # abaixo desta fração do texto, a fonte diferente é destaque
 ENCLITICOS = {"se", "me", "te", "lhe", "lhes", "nos", "vos", "lo", "la", "los", "las", "no", "na", "nas", "o", "a", "os", "as"}
 
 
@@ -104,9 +105,13 @@ def _ordenar(itens):
     for f in fs:
         letras = sum(len(p.texto) for p in f)
         tam = next(p.tamanho for p in sorted(f, key=lambda p: -len(p.texto)))
+        fontes = Counter()
+        for p in f:
+            fontes[p.fonte] += len(p.texto)
         saida.append(Bloco("linha" if f[0].tipo == "palavra" else f[0].tipo, " ".join(p.texto for p in f),
                            f[0].x0, min(p.y0 for p in f), f[-1].x1, max(p.y1 for p in f), tam,
-                           sum(len(p.texto) for p in f if p.negrito) > letras / 2, regiao=regiao))
+                           sum(len(p.texto) for p in f if p.negrito) > letras / 2, regiao=regiao,
+                           fonte=fontes.most_common(1)[0][0]))
     return saida
 
 
@@ -188,6 +193,8 @@ def _novo_paragrafo(bloco, p, l, passo, folga):
         return True
     if MARCADOR.match(l.texto) or ALINEA.match(l.texto) or (ITEM.match(l.texto) and not segue):
         return True
+    if _maiusculas(l.texto) and not _maiusculas(p.texto) and p.texto[-1] in ".!?:;" and l.x1 < b - 0.15 * larg:
+        return True             # título em maiúsculas logo abaixo do fim de um parágrafo
     if _centrada(l) and _centrada(p) and l.negrito == p.negrito and _maiusculas(l.texto) == _maiusculas(p.texto):
         return False
     curta = p.x1 < b - 0.15 * larg
@@ -286,6 +293,51 @@ def _virada(doc, vocabulario):
 
 # ---------- títulos ----------
 
+def _fontes_de_destaque(doc):
+    """Fonte rara no documento conta como negrito, mesmo quando o PDF esconde o nome dela."""
+    por_pagina = {}
+    for p in doc.paginas:
+        c = por_pagina[p.numero] = Counter()
+        for b in p.blocos:
+            if b.fonte:
+                c[b.fonte] += len(b.texto)
+    geral = sum(por_pagina.values(), Counter())
+    if len(geral) < 2:
+        return
+    predominante, total = geral.most_common(1)[0][0], sum(geral.values())
+    raras = {f for f, n in geral.items() if f != predominante and n < FONTE_RARA * total}
+    for p in doc.paginas:
+        c = por_pagina[p.numero]
+        # página inteira de outra origem, com fonte própria: ali essa fonte é o texto comum
+        comum = c.most_common(1)[0][0] if sum(c.values()) >= 300 else ""
+        for b in p.blocos:
+            if b.tipo == "linha" and b.fonte in raras and b.fonte != comum:
+                b.negrito = True
+
+
+def _capa(doc):
+    """Primeira página só com linhas soltas, sem texto corrido."""
+    p = doc.paginas[0]
+    return len(doc.paginas) > 1 and 0 < len(p.blocos) <= 20 and \
+        not any(len(b.texto) > 200 or len(b.texto) > 80 and b.texto[-1] == "." for b in p.blocos)
+
+
+def _em_quadro(pg):
+    """Linhas em maiúsculas que são assinaturas, listas de nomes ou endereços, e não títulos."""
+    saida, grupo = set(), []
+    for b in [*pg.blocos, None]:
+        if b and _maiusculas(b.texto) and len(b.texto) <= 60 * b.linhas:
+            grupo.append(b)
+            continue
+        if sum(g.linhas for g in grupo) >= 3:
+            saida.update(map(id, grupo))
+        grupo = []
+    for a, b in zip(pg.blocos, pg.blocos[1:]):
+        if "____" in a.texto:       # traço da assinatura
+            saida.add(id(b))
+    return saida
+
+
 def _titulos(doc, corpo):
     """Devolve [(nível, título, página, bloco ou None)]."""
     simples = lambda t: re.sub(r"\W+", "", t).lower()
@@ -303,15 +355,22 @@ def _titulos(doc, corpo):
     todos = [(p, b) for p in doc.paginas for b in p.blocos]
     letras = sum(len(b.texto) for _, b in todos) or 1
     negrito_raro = sum(len(b.texto) for _, b in todos if b.negrito) < 0.4 * letras
-    achados = []
+    achados, quadros = [], {id_ for p in doc.paginas for id_ in _em_quadro(p)}
+    capa = _capa(doc)
     for p, b in todos:
         t = b.texto
+        if capa and p.numero == 1 and achados:
+            continue
         if b.tipo not in ("paragrafo", "item") or b.lateral or len(t) > 200 or b.linhas > 3 \
-                or t[-1] in ".;,:" or t.startswith("- ") or sum(c.isalpha() for c in t) < 3:
+                or t[-1] in ".;,:" or t.startswith("- ") or sum(c.isalpha() for c in t) < 3 \
+                or sum(c.isdigit() for c in t) > sum(c.isalpha() for c in t):
             continue
         num, caixa = NUMERACAO.match(t), _maiusculas(t)
         grande = b.tamanho / corpo if corpo and not p.ocr else 1
+        if grande < 1.15 and id(b) in quadros:
+            continue
         if grande >= 1.15 or (len(t) <= 120 and caixa and num) \
+                or (len(t) <= 100 and caixa and sum(c.isalpha() for c in t) >= 4) \
                 or (negrito_raro and b.negrito and len(t) <= 120 and (num or caixa or t[0].isupper())):
             achados.append((p, b, round(b.tamanho) if grande >= 1.15 else 0, num))
     tamanhos = sorted({a[2] for a in achados if a[2]}, reverse=True)
@@ -331,6 +390,7 @@ def tratar(doc, suprimir=True):
     paginacao.numerar(doc)      # antes da supressão: o número está no cabeçalho ou no rodapé
     if suprimir:
         suprimir_repetidos(doc)
+    _fontes_de_destaque(doc)
     vocabulario = _vocabulario(doc)
     nativas = [l for p in doc.paginas if not p.ocr for l in p.blocos if l.tipo == "linha"]
     corpo = _corpo(nativas)
