@@ -1,7 +1,12 @@
 # Registro de versões
 
-## Ainda sem versão
+## 1.0.0 — 28/12/2026
 
+- Instalador para Windows, que já traz o Tesseract, os idiomas e o modelo: dispensa Python, internet e senha de administrador.
+- Novos formatos: textos (`.docx`, `.doc`, `.odt`, `.rtf`), apresentações (`.pptx`, `.ppt`, `.odp`) e planilhas (`.xlsx`, `.xls`, `.ods`, `.csv`).
+- Páginas afins no índice: assunto parecido, sem a palavra, por semelhança calculada neste computador.
+- Títulos em maiúsculas ou em fonte de destaque passam a entrar no sumário, também em páginas digitalizadas.
+- Aba Tutorial, com o manual, busca e cópia em PDF; textos integrais das licenças na tela Sobre.
 - Corrigido o travamento que podia ocorrer ao abrir o programa.
 - Corrigida a perda de palavras que o OCR lia certo, mas com confiança zero (códigos e números, por exemplo).
 - Corrigido o arraste de arquivos com códigos como `%20` no nome ou na pasta, que eram recusados.

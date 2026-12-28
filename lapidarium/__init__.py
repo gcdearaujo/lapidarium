@@ -1,2 +1,2 @@
 """Lapidarium: OCR, indexação e conversão de documentos para IA."""
-VERSAO = "0.9.0"
+VERSAO = "1.0.0"

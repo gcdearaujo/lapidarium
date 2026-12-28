@@ -14,26 +14,41 @@ O Lapidarium é um programa para Windows que trata um documento e o entrega em M
 - **OCR só quando preciso.** Cada página é examinada: o texto do PDF é aproveitado, e o que é imagem passa pelo Tesseract. Leitura de baixa confiança recebe um aviso no próprio texto.
 - **Paginação exata.** Cada página começa com uma marca, como `[p. 45 | impressa: 37]`. Se a conferência final não bater com o total do original, o arquivo não é entregue.
 - **Estrutura.** Parágrafos recompostos, colunas na ordem certa, títulos, listas, notas e tabelas simples. Cabeçalhos e rodapés repetidos são suprimidos.
-- **Sumário e índice remissivo.** O sumário indica a página e a linha de cada título; o índice reúne expressões, nomes próprios e referências normativas.
+- **Sumário e índice remissivo.** O sumário indica a página e a linha de cada título; o índice reúne expressões, nomes próprios e referências normativas, e aponta páginas afins, que tratam do assunto sem usar a palavra.
 - **Fidelidade.** O texto não é corrigido, resumido nem completado.
 
-## Situação do projeto
+## Instalação
 
-Versão 0.9.0, em desenvolvimento. Aceita PDF. A versão 1.0.0 trará os formatos do Office e do LibreOffice, índice semântico local, manual e instalador.
+Baixe o instalador na [página de versões](https://github.com/gcdearaujo/lapidarium/releases) e abra-o. Ele é para Windows 10 ou 11 de 64 bits, não pede senha de administrador e já traz tudo: não é preciso ter Python, Tesseract nem internet.
 
-## Como executar
+Como o programa não tem assinatura digital, o Windows pode mostrar o aviso "O Windows protegeu o computador". Clique em **Mais informações** e em **Executar assim mesmo**.
 
-Enquanto não há instalador, são necessários o Windows 10 ou 11, o Python 3.14 e o [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki). Na pasta do programa:
+O [Manual do Usuário](docs/manual/01-o-que-e.md) está também dentro do programa, na aba Tutorial, de onde pode ser salvo em PDF.
+
+![A tela Converter](docs/manual/imagens/pronto-claro.png)
+
+## Formatos aceitos
+
+| Formato | Arquivos | O que é preciso ter |
+|---|---|---|
+| PDF | `.pdf` | Só o Lapidarium |
+| Planilhas | `.xlsx`, `.csv` | Só o Lapidarium |
+| Outras planilhas | `.xls`, `.ods` | Excel ou LibreOffice |
+| Textos | `.docx`, `.doc`, `.odt`, `.rtf` | Word ou LibreOffice |
+| Apresentações | `.pptx`, `.ppt`, `.odp` | PowerPoint ou LibreOffice |
+
+## Para desenvolvedores
+
+São necessários o Windows, o Python 3.14, o Microsoft Edge e o Inno Setup 6. Na pasta do repositório:
 
 ```
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python ferramentas\recursos.py
 .venv\Scripts\pythonw Lapidarium.pyw
 ```
 
-Os dados de idioma do OCR são baixados uma única vez, na primeira página que precisar deles.
-
-Para os testes, que usam só PDFs sintéticos: instale `requirements-dev.txt` e execute `python -m pytest`.
+O `recursos.py` baixa o Tesseract, os idiomas e o modelo, e confere a impressão digital de cada um. O `build.ps1` roda os testes e monta o manual, o executável e o instalador, em `dist/`. Os testes usam só arquivos sintéticos.
 
 ## Licenças
 
