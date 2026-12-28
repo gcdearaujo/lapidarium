@@ -80,3 +80,29 @@ input[type=checkbox]:checked::after { left: 20px; }
 #aviso.visivel { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+
+#tutorial { max-width: 1060px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 36px; align-items: start; }
+#tutorial aside { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 48px); }
+#busca { font: inherit; color: inherit; width: 100%; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); }
+#achados { margin: 0; font-size: 12px; }
+#achados:empty { display: none; }
+#indice-manual { overflow-y: auto; min-height: 80px; }
+#indice-manual button { display: block; width: 100%; padding: 3px 6px; text-align: left; font-size: 13px; color: var(--fraco); border-radius: 6px; }
+#indice-manual button.h2 { color: var(--texto); font-weight: 600; margin-top: 8px; }
+#indice-manual button.h3 { padding-left: 16px; }
+#indice-manual button:hover { color: var(--destaque); }
+#manual h2 { font-size: 21px; margin: 0 0 12px; }
+#manual h3 { font-size: 16px; font-weight: 600; margin: 26px 0 8px; }
+#manual .capitulo { padding-bottom: 34px; margin-bottom: 34px; border-bottom: 1px solid var(--borda); }
+#manual .parte { scroll-margin-top: 20px; }
+#manual ul { list-style: disc; } #manual ul, #manual ol { padding-left: 22px; } #manual li { margin: 4px 0; }
+#manual a { color: var(--destaque); }
+#manual figure { margin: 18px 0; } #manual img, #manual svg { display: block; width: 100%; height: auto; }
+#manual img { border: 1px solid var(--borda); border-radius: 12px; }
+#manual figcaption { margin-top: 7px; font-size: 12.5px; color: var(--fraco); }
+#manual code { font: 12.5px Consolas, monospace; padding: 1px 5px; border-radius: 5px; background: var(--superficie); border: 1px solid var(--borda); }
+#manual pre { font: 12.5px/1.6 Consolas, monospace; padding: 14px 16px; border-radius: 12px; background: var(--superficie); border: 1px solid var(--borda); white-space: pre-wrap; overflow-wrap: anywhere; }
+#manual blockquote { margin: 14px 0; padding: 10px 16px; border-left: 3px solid var(--destaque); background: var(--superficie); border-radius: 0 10px 10px 0; }
+#manual table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 14px 0; } #manual th, #manual td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--borda); }
+:root[data-tema="claro"] #manual .escuro, :root[data-tema="escuro"] #manual .claro { display: none; }
+@media (max-width: 900px) { #tutorial { grid-template-columns: 1fr; } #tutorial aside { position: static; max-height: none; } #indice-manual { max-height: 180px; } }

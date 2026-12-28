@@ -10,6 +10,7 @@
   <div class="marca"><img src="../assets/simbolo.svg" alt=""><span>Lapidarium</span></div>
   <button data-aba="converter" data-icone="converter">Converter</button>
   <button data-aba="configuracoes" data-icone="configuracoes">Configurações</button>
+  <button data-aba="tutorial" data-icone="tutorial">Tutorial</button>
   <button data-aba="sobre" data-icone="sobre">Sobre</button>
 </nav>
 <main>
@@ -29,6 +30,15 @@
     <h1>Configurações</h1>
     <div id="opcoes"></div>
   </section>
+  <section id="tutorial" hidden>
+    <aside>
+      <input type="search" id="busca" placeholder="Buscar no manual" aria-label="Buscar no manual">
+      <p id="achados" class="fraco" role="status"></p>
+      <div id="indice-manual" role="navigation" aria-label="Sumário do manual"></div>
+      <button class="botao" id="salvar-manual">Salvar em PDF</button>
+    </aside>
+    <article id="manual"></article>
+  </section>
   <section id="sobre" hidden>
     <div class="logotipo"><img src="../assets/simbolo.svg" alt=""><span>Lapidarium</span></div>
     <p>OCR, indexação e conversão de documentos para IA</p>
@@ -37,6 +47,7 @@
     <p class="cartao">O tratamento é feito inteiramente neste computador. Nenhum documento é enviado pela internet.</p>
     <h2>Componentes de terceiros</h2>
     <p class="fraco">O Lapidarium não reivindica autoria nem titularidade sobre eles, que seguem com seus autores e licenças.</p>
+    <p><button class="botao" id="abrir-licencas">Ver os textos das licenças</button></p>
     <ul id="componentes"></ul>
   </section>
 </main>

@@ -174,6 +174,55 @@ function mostrarOpcoes() {
   $("opcoes").replaceChildren(...partes);
 }
 
+/* ---- tutorial ---- */
+const simples = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function irNoManual(ancora) {
+  const alvo = $(ancora);
+  if (!alvo) return;
+  if (alvo.closest("[hidden]")) { $("busca").value = ""; buscar(); }
+  alvo.scrollIntoView();
+}
+function buscar() {
+  const termo = simples($("busca").value.trim());
+  let achados = 0;
+  for (const c of document.querySelectorAll("#manual .capitulo")) {
+    const partes = [...c.querySelectorAll(".parte")];
+    for (const p of partes) {
+      p.hidden = termo.length > 1 && !simples(p.textContent).includes(termo);
+      if (!p.hidden) achados++;
+    }
+    c.hidden = partes.every(p => p.hidden);
+  }
+  $("achados").textContent = termo.length > 1 ? (achados ? plural(achados, "trecho encontrado", "trechos encontrados") : "Nada encontrado") : "";
+}
+async function mostrarManual() {
+  const indice = [], capitulos = (await api.manual()).map(c => {
+    const d = el("div", "capitulo");
+    const parte = (ancora, marca, titulo, corpo) => {
+      const p = el("div", "parte"), t = el(marca, "", titulo);
+      p.id = ancora;
+      p.insertAdjacentHTML("beforeend", corpo);      // texto do próprio programa
+      p.prepend(t);
+      d.append(p);
+      indice.push(botao(titulo, () => irNoManual(ancora), marca));
+    };
+    parte(c.ancora, "h2", c.titulo, c.abertura);
+    c.secoes.forEach(s => parte(s.ancora, "h3", s.titulo, s.html));
+    return d;
+  });
+  $("manual").replaceChildren(...capitulos);
+  $("indice-manual").replaceChildren(...indice);
+  $("manual").onclick = e => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    e.preventDefault();
+    const destino = a.getAttribute("href");
+    destino.startsWith("#") ? irNoManual(destino.slice(1)) : api.abrir_endereco(destino);
+  };
+  $("busca").oninput = () => { buscar(); document.querySelector("main").scrollTop = 0; };
+  $("salvar-manual").onclick = async () => { const m = await api.salvar_manual(); if (m) avisar(m); };
+}
+
 /* ---- início ---- */
 document.querySelectorAll("[data-icone]").forEach(e => e.insertAdjacentHTML("afterbegin", ICONES[e.dataset.icone]));
 document.querySelectorAll("nav button").forEach(b => { b.onclick = () => irPara(b.dataset.aba); });
@@ -203,6 +252,8 @@ addEventListener("pywebviewready", async () => {
   }));
   $("soltar").onclick = () => api.escolher_arquivos();
   $("limpar-fila").onclick = async () => { await api.limpar_fila(); mostrarFila(await api.fila()); };
+  $("abrir-licencas").onclick = async () => { if (!await api.abrir_licencas()) avisar("A pasta de licenças não acompanha esta cópia do programa."); };
   mostrarRecentes();
+  mostrarManual();
   acompanhar();
 });

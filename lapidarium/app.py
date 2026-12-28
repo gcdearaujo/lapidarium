@@ -2,6 +2,7 @@
 import ctypes
 import os
 import re
+import shutil
 import subprocess
 import webbrowser
 import winreg
@@ -11,7 +12,7 @@ from urllib.parse import quote
 import webview
 from webview.dom import DOMEventHandler, _dnd_state
 
-from . import VERSAO, caminhos, config, montagem
+from . import VERSAO, caminhos, config, manual, montagem
 from .fila import Fila
 
 REPOSITORIO = "https://github.com/gcdearaujo/lapidarium"
@@ -113,6 +114,31 @@ class Api:
         subprocess.Popen(f'explorer /select,"{arquivo}"')
         return True
 
+    # ---- tutorial e licenças ----
+    def manual(self):
+        return manual.capitulos("../docs/manual/")
+
+    def salvar_manual(self):
+        """Copia o PDF pronto para onde o usuário escolher. Devolve a mensagem a mostrar."""
+        if not caminhos.MANUAL_PDF.is_file():
+            return "O manual em PDF não acompanha esta cópia do programa."
+        destino = self._janela.create_file_dialog(webview.FileDialog.SAVE, directory=str(caminhos.documentos()),
+                                                  save_filename=caminhos.MANUAL_PDF.name, file_types=("PDF (*.pdf)",))
+        if not destino:
+            return ""
+        destino = Path(destino if isinstance(destino, str) else destino[0]).with_suffix(".pdf")
+        try:
+            shutil.copyfile(caminhos.MANUAL_PDF, destino)
+        except OSError:
+            return "Não foi possível gravar nesse lugar. Escolha outra pasta."
+        return "Manual salvo em PDF."
+
+    def abrir_licencas(self):
+        if not caminhos.PASTA_DE_LICENCAS.is_dir():
+            return False
+        os.startfile(caminhos.PASTA_DE_LICENCAS)
+        return True
+
     # ---- configurações ----
     def alterar(self, chave, valor):
         valores = config.alterar(chave, valor)
@@ -131,7 +157,7 @@ class Api:
         return config.alterar("pasta_saida", str(achada[0])) if achada else config.carregar()
 
     def abrir_endereco(self, url):
-        conhecidos = {REPOSITORIO, *(c["endereco"] for c in _componentes())}
+        conhecidos = {REPOSITORIO, *manual.enderecos(), *(c["endereco"] for c in _componentes())}
         if url in conhecidos and re.match(r"https://", url):
             webbrowser.open(url)
 

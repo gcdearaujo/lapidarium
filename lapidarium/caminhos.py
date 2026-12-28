@@ -15,9 +15,14 @@ DADOS = Path(os.environ.get("LAPIDARIUM_DADOS")
              or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Lapidarium")
 CONFIG = DADOS / "config.json"
 RECENTES = DADOS / "recentes.json"
-TESSDATA = DADOS / "tessdata"
 RECURSOS = RAIZ / "recursos"          # vai no instalador; fora do git
 MODELO = RECURSOS / "modelo"
+PASTA_DE_LICENCAS = RECURSOS / "licencas"
+TESSDATA = RECURSOS / "tessdata"
+if not (TESSDATA / "osd.traineddata").is_file():    # sem os recursos: os idiomas são baixados para a pasta de dados
+    TESSDATA = DADOS / "tessdata"
+MANUAL = RAIZ / "docs" / "manual"
+MANUAL_PDF = RECURSOS / "Manual-do-Lapidarium.pdf"
 SCRIPT_OFFICE = Path(__file__).resolve().parent / "leitura" / "office.ps1"
 
 
@@ -59,7 +64,10 @@ def libreoffice():
 
 
 def tesseract():
-    """Endereço do tesseract.exe, ou None."""
+    """Endereço do tesseract.exe: primeiro o que acompanha o programa. Ou None."""
+    exe = RECURSOS / "tesseract" / "tesseract.exe"
+    if exe.is_file():
+        return exe
     for base in ("ProgramFiles", "ProgramFiles(x86)"):
         exe = Path(os.environ.get(base) or "C:/") / "Tesseract-OCR" / "tesseract.exe"
         if exe.is_file():
