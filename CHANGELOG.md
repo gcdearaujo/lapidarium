@@ -4,6 +4,7 @@
 
 - Corrigido o travamento que podia ocorrer ao abrir o programa.
 - Corrigida a perda de palavras que o OCR lia certo, mas com confiança zero (códigos e números, por exemplo).
+- Corrigido o arraste de arquivos com códigos como `%20` no nome ou na pasta, que eram recusados.
 - O índice remissivo passa a respeitar o teto por inteiro, contados o título e os traços da lista.
 - Leitura de páginas de texto cerca de duas vezes mais rápida.
 

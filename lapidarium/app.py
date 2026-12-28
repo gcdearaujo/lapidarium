@@ -6,9 +6,10 @@ import subprocess
 import webbrowser
 import winreg
 from pathlib import Path
+from urllib.parse import quote
 
 import webview
-from webview.dom import DOMEventHandler
+from webview.dom import DOMEventHandler, _dnd_state
 
 from . import VERSAO, caminhos, config, montagem
 from .fila import Fila
@@ -24,6 +25,17 @@ def _escuro(tema):
             return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
     except OSError:
         return False
+
+
+class Soltos(list):
+    """Endereços dos arquivos soltos na janela.
+
+    O pywebview desfaz códigos como %20 ao ler esta lista e perderia o arquivo que os tem no nome ou na pasta.
+    Guardados já codificados, eles voltam exatamente como eram."""
+
+    def __iadd__(self, arquivos):
+        self.extend((quote(nome), quote(endereco)) for nome, endereco in arquivos)
+        return self
 
 
 def _componentes():
@@ -59,7 +71,10 @@ class Api:
 
     def _soltar(self, evento):
         arquivos = [a.get("pywebviewFullPath") for a in evento.get("dataTransfer", {}).get("files", [])]
-        if arquivos and self._adicionar(arquivos) < len(arquivos):
+        aceitos = self._adicionar(arquivos)
+        if None in arquivos:
+            self._janela.evaluate_js("avisar('Não foi possível localizar um dos arquivos. Clique na área para escolhê-lo.')")
+        elif aceitos < len(arquivos):
             self._janela.evaluate_js("avisar('Por enquanto, só arquivos PDF são aceitos.')")
 
     def fila(self):
@@ -134,6 +149,7 @@ class Api:
             pass
 
     def _ao_carregar(self):
+        _dnd_state["paths"] = Soltos()
         self._janela.dom.document.events.drop += DOMEventHandler(self._soltar, prevent_default=True)
 
 
