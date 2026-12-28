@@ -1,0 +1,156 @@
+"""Janela do programa e classe Api, chamada pela interface."""
+import ctypes
+import os
+import re
+import subprocess
+import webbrowser
+import winreg
+from pathlib import Path
+
+import webview
+from webview.dom import DOMEventHandler
+
+from . import VERSAO, caminhos, config, montagem
+from .fila import Fila
+
+REPOSITORIO = "https://github.com/gcdearaujo/lapidarium"
+
+
+def _escuro(tema):
+    if tema != "sistema":
+        return tema == "escuro"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        return False
+
+
+def _componentes():
+    """Relação dos componentes de terceiros, lida do arquivo de licenças."""
+    try:
+        linhas = caminhos.LICENCAS.read_text("utf-8").splitlines()
+    except OSError:
+        return []
+    tabela = [[c.strip().replace("`", "") for c in l.strip("| ").split(" | ")] for l in linhas if l.startswith("| ")]
+    return [dict(zip(("nome", "versao", "titular", "licenca", "endereco", "uso"), t))
+            for t in tabela if len(t) == 6 and t[0] != "Componente"]
+
+
+class Api:
+    def __init__(self):
+        self._janela = None
+        self._fila = Fila()
+
+    def inicio(self):
+        return {"versao": VERSAO, "config": config.carregar(), "recentes": self.recentes(),
+                "repositorio": REPOSITORIO, "componentes": _componentes()}
+
+    # ---- converter ----
+    def escolher_arquivos(self):
+        achados = self._janela.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                  file_types=("Documentos PDF (*.pdf)",))
+        self._adicionar(achados or ())
+
+    def _adicionar(self, arquivos):
+        aceitos = [a for a in arquivos if a and Path(a).suffix.lower() in montagem.LEITORES]
+        self._fila.adicionar(aceitos)
+        return len(aceitos)
+
+    def _soltar(self, evento):
+        arquivos = [a.get("pywebviewFullPath") for a in evento.get("dataTransfer", {}).get("files", [])]
+        if arquivos and self._adicionar(arquivos) < len(arquivos):
+            self._janela.evaluate_js("avisar('Por enquanto, só arquivos PDF são aceitos.')")
+
+    def fila(self):
+        return self._fila.estado()
+
+    def cancelar(self, ident):
+        self._fila.cancelar(ident)
+
+    def limpar_fila(self):
+        self._fila.limpar()
+
+    def recentes(self):
+        return [{**r, "existe": Path(r["saida"]).is_file()} for r in config.recentes()]
+
+    def limpar_recentes(self):
+        config.limpar_recentes()
+
+    def _conhecido(self, arquivo):
+        """Só abre o que o próprio programa gerou."""
+        gerados = {i["saida"] for i in self._fila.estado()} | {r["saida"] for r in config.recentes()}
+        return bool(arquivo) and arquivo in gerados and Path(arquivo).is_file()
+
+    def abrir(self, arquivo):
+        if not self._conhecido(arquivo):
+            return False
+        try:
+            os.startfile(arquivo)
+        except OSError:             # nenhum programa associado a .md
+            subprocess.Popen(["notepad.exe", arquivo])
+        return True
+
+    def abrir_pasta(self, arquivo):
+        if not self._conhecido(arquivo):
+            return False
+        subprocess.Popen(f'explorer /select,"{arquivo}"')
+        return True
+
+    # ---- configurações ----
+    def alterar(self, chave, valor):
+        valores = config.alterar(chave, valor)
+        if chave == "tema":
+            self._barra_de_titulo()
+        return valores
+
+    def restaurar(self):
+        valores = config.restaurar()
+        self._barra_de_titulo()
+        return valores
+
+    def escolher_pasta(self):
+        atual = config.carregar()["pasta_saida"]
+        achada = self._janela.create_file_dialog(webview.FileDialog.FOLDER, directory=atual if Path(atual).is_dir() else "")
+        return config.alterar("pasta_saida", str(achada[0])) if achada else config.carregar()
+
+    def abrir_endereco(self, url):
+        conhecidos = {REPOSITORIO, *(c["endereco"] for c in _componentes())}
+        if url in conhecidos and re.match(r"https://", url):
+            webbrowser.open(url)
+
+    # ---- janela ----
+    def _barra_de_titulo(self):
+        try:
+            alca = ctypes.c_void_p(self._janela.native.Handle.ToInt64())
+            valor = ctypes.c_int(_escuro(config.carregar()["tema"]))
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(alca, 20, ctypes.byref(valor), ctypes.sizeof(valor))
+        except (AttributeError, OSError):
+            pass
+
+    def _ao_mostrar(self):
+        self._barra_de_titulo()
+        try:
+            from System.Drawing import Icon
+            self._janela.native.Icon = Icon(str(caminhos.ASSETS / "lapidarium.ico"))
+        except Exception:           # sem ícone, o programa funciona do mesmo jeito
+            pass
+
+    def _ao_carregar(self):
+        self._janela.dom.document.events.drop += DOMEventHandler(self._soltar, prevent_default=True)
+
+
+def abrir():
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lapidarium")
+    except (AttributeError, OSError):
+        pass
+    api = Api()
+    janela = webview.create_window(
+        "Lapidarium", url=(caminhos.UI / "index.html").as_uri(), js_api=api, width=1040, height=760, min_size=(720, 520),
+        background_color="#202024" if _escuro(config.carregar()["tema"]) else "#FAF9F5", text_select=True)
+    api._janela = janela
+    janela.events.shown += api._ao_mostrar
+    janela.events.loaded += api._ao_carregar
+    janela.events.closing += api._fila.cancelar_tudo
+    webview.start(gui="edgechromium")

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lapidarium</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav aria-label="Seções">
+  <div class="marca"><img src="../assets/simbolo.svg" alt=""><span>Lapidarium</span></div>
+  <button data-aba="converter" data-icone="converter">Converter</button>
+  <button data-aba="configuracoes" data-icone="configuracoes">Configurações</button>
+  <button data-aba="sobre" data-icone="sobre">Sobre</button>
+</nav>
+<main>
+  <section id="converter">
+    <h1>Converter</h1>
+    <button id="soltar"><span data-icone="soltar"></span><strong>Arraste os PDFs para cá</strong><small>ou clique para escolher, um ou vários de uma vez</small></button>
+    <div id="bloco-fila" hidden>
+      <header><h2>Fila</h2><button class="discreto" id="limpar-fila">Limpar concluídos</button></header>
+      <ul id="fila"></ul>
+    </div>
+    <div id="bloco-recentes" hidden>
+      <header><h2>Recentes</h2></header>
+      <ul id="recentes"></ul>
+    </div>
+  </section>
+  <section id="configuracoes" hidden>
+    <h1>Configurações</h1>
+    <div id="opcoes"></div>
+  </section>
+  <section id="sobre" hidden>
+    <div class="logotipo"><img src="../assets/simbolo.svg" alt=""><span>Lapidarium</span></div>
+    <p>OCR, indexação e conversão de documentos para IA</p>
+    <p class="fraco">Versão <span id="versao"></span> · Licença MIT · Copyright (c) 2026 gcdearaujo</p>
+    <p><button class="elo" id="repositorio"></button></p>
+    <p class="cartao">O tratamento é feito inteiramente neste computador. Nenhum documento é enviado pela internet.</p>
+    <h2>Componentes de terceiros</h2>
+    <p class="fraco">O Lapidarium não reivindica autoria nem titularidade sobre eles, que seguem com seus autores e licenças.</p>
+    <ul id="componentes"></ul>
+  </section>
+</main>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="icones.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
