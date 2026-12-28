@@ -4,6 +4,8 @@ from collections import defaultdict
 
 ROMANO = re.compile(r"m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})", re.I)
 MARCA = re.compile(r"^\[p\. (\d+)(?: \| [^\]\n]*)?\]$", re.M)
+MARCA_SLIDE = re.compile(r"^\[slide (\d+)(?: \| [^\]\n]*)?\]$", re.M)
+MARCA_ABA = re.compile(r"^\[aba (\d+): (.*?)(?: \| linhas (\d+)-(\d+)(?: \| sem conteúdo)?| \| vazia| \| só gráfico)(?: \| oculta)?\]$", re.M)
 ROTULO = re.compile(r"\b(?:p[áa]g(?:ina)?s?|fls?|folhas?|p)\b\.?\s*(?:n[º°o]?\.?\s*)?(\d{1,2}\.\d{3}|\d{1,5}|[ivxlcdm]+)\b", re.I)
 
 
@@ -69,19 +71,56 @@ def numerar(doc):
             pg.impressa = p[0][1]
 
 
-def marca(pg):
+def marca(pg, unidade="p."):
+    if pg.rotulo:
+        return pg.rotulo
     if pg.branca:
-        return f"[p. {pg.numero} | em branco]"
-    return f"[p. {pg.numero} | impressa: {pg.impressa}]" if pg.impressa else f"[p. {pg.numero}]"
+        return f"[{unidade} {pg.numero} | em branco]"
+    return f"[{unidade} {pg.numero} | impressa: {pg.impressa}]" if pg.impressa else f"[{unidade} {pg.numero}]"
 
 
-def conferir(texto, total):
+def conferir_abas(texto, abas):
+    """Todas as abas, na ordem, e em cada uma as linhas de 1 à última, sem falta, repetição ou inversão."""
+    marcas = MARCA_ABA.findall(texto)
+    for i, (nome, ultima, _) in enumerate(abas, 1):
+        lidas, certa = 0, False
+        while marcas and marcas[0][:2] == (str(i), nome):
+            _, _, ini, fim = marcas.pop(0)
+            certa = int(ini or 0) == (lidas + 1 if ultima else 0) and int(fim or 0) >= int(ini or 0)
+            lidas = int(fim or 0)
+            if not certa or lidas >= ultima:
+                break
+        if not certa or lidas != ultima:
+            raise ErroPaginacao(f"A conferência das linhas falhou na aba {i} ({nome}). O resultado não foi gravado.")
+    if marcas:
+        raise ErroPaginacao("A conferência das abas falhou. O resultado não foi gravado.")
+
+
+def remissao(doc):
+    """Função que escreve, no índice, os lugares em que o termo aparece."""
+    if doc.unidade != "aba":
+        return intervalos
+    trechos = {p.numero: p.trecho for p in doc.paginas}
+
+    def escrever(numeros):
+        por_aba = {}
+        for aba, ini, fim in (trechos[n] for n in sorted(set(numeros))):
+            ls = por_aba.setdefault(aba, [])
+            if ls and ls[-1][1] + 1 == ini:
+                ls[-1][1] = fim
+            else:
+                ls.append([ini, fim])
+        return "; ".join(f"aba {a}, linhas " + ", ".join(f"{i}-{f}" for i, f in ls) for a, ls in por_aba.items())
+    return escrever
+
+
+def conferir(texto, total, unidade="p."):
     """As marcas têm de ir de 1 ao total, sem falta, repetição ou inversão."""
-    marcas = [int(n) for n in MARCA.findall(texto)]
+    marcas = [int(n) for n in (MARCA if unidade == "p." else MARCA_SLIDE).findall(texto)]
     if marcas != list(range(1, total + 1)):
         errada = next((i for i, n in enumerate(marcas, 1) if n != i), len(marcas) + 1)
-        raise ErroPaginacao(f"A conferência da paginação falhou perto da página {min(errada, total)} "
-                            f"(o arquivo tem {total}, foram marcadas {len(marcas)}). O resultado não foi gravado.")
+        raise ErroPaginacao(f"A conferência da paginação falhou perto {'da página' if unidade == 'p.' else 'do slide'} {min(errada, total)} "
+                            f"(o arquivo tem {total}; marcas gravadas: {len(marcas)}). O resultado não foi gravado.")
 
 
 def intervalos(numeros):

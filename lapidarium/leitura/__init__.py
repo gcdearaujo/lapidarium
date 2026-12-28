@@ -48,6 +48,9 @@ class Pagina:
     sem_texto: bool = False
     avisos: list = field(default_factory=list)
     impressa: str = ""
+    rotulo: str = ""            # marca pronta, nas planilhas
+    trecho: tuple = ()          # (aba, primeira linha, última linha), nas planilhas
+    indexar: str | None = None  # texto para o índice, quando difere do que aparece
 
 
 @dataclass
@@ -56,6 +59,8 @@ class Documento:
     paginas: list
     total: int                  # total declarado pelo arquivo, para a conferência final
     marcadores: list = field(default_factory=list)   # (nível, título, página)
+    unidade: str = "p."         # ou "slide" ou "aba"
+    abas: list = field(default_factory=list)         # (nome, última linha, linhas com conteúdo)
 
 
 class ErroLeitura(Exception):

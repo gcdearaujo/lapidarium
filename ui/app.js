@@ -11,6 +11,7 @@ const botao = (texto, acao, classe = "botao") => {
   b.onclick = acao;
   return b;
 };
+const UNIDADES = { "p.": ["página", "páginas"], slide: ["slide", "slides"], aba: ["aba", "abas"] };
 const numero = n => n.toLocaleString("pt-BR");
 const plural = (n, um, varios) => `${numero(n)} ${n === 1 ? um : varios}`;
 let api, cfg;
@@ -47,12 +48,13 @@ function situacao(i) {
     case "aguardando": return "Aguardando";
     case "convertendo":
       if (!i.total) return "Preparando";
-      return i.pagina < i.total ? `página ${numero(i.pagina)} de ${numero(i.total)}` : "Montando o sumário e o índice";
+      return i.pagina < i.total ? `${numero(i.pagina)} de ${numero(i.total)}` : "Montando o sumário e o índice";
     case "cancelado": return "Cancelado";
     case "erro": return i.mensagem;
   }
   const r = i.resumo;
-  return [plural(r.paginas, "página", "páginas"), `${numero(r.ocr)} com OCR`, plural(r.duvidosas, "duvidosa", "duvidosas"),
+  return [plural(r.paginas, ...UNIDADES[r.unidade]),
+    ...(r.unidade === "aba" ? [] : [`${numero(r.ocr)} com OCR`, `${numero(r.duvidosas)} de leitura duvidosa`]),
     `cerca de ${plural(r.tokens, "token", "tokens")}`].join(" · ");
 }
 const linhas = new Map();
@@ -107,7 +109,7 @@ async function mostrarRecentes() {
     const li = el("li", "linha"), dados = el("div", "dados"), nome = el("div", "nome", r.saida.split("\\").pop());
     nome.title = r.saida;
     const quando = new Date(r.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-    dados.append(nome, el("div", "situacao", r.existe ? `${plural(r.paginas, "página", "páginas")} · ${quando}` : "O arquivo não está mais nesse lugar"));
+    dados.append(nome, el("div", "situacao", r.existe ? `${plural(r.paginas, ...UNIDADES[r.unidade || "p."])} · ${quando}` : "O arquivo não está mais nesse lugar"));
     li.append(dados);
     if (r.existe) { const a = el("div", "acoes"); a.append(...acoesDeAbrir(r.saida)); li.append(a); }
     return li;

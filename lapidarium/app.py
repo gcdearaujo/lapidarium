@@ -61,7 +61,8 @@ class Api:
     # ---- converter ----
     def escolher_arquivos(self):
         achados = self._janela.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
-                                                  file_types=("Documentos PDF (*.pdf)",))
+                                                  file_types=(
+                                                      f"Documentos aceitos ({';'.join('*' + e for e in montagem.LEITORES)})",))
         self._adicionar(achados or ())
 
     def _adicionar(self, arquivos):
@@ -75,7 +76,7 @@ class Api:
         if None in arquivos:
             self._janela.evaluate_js("avisar('Não foi possível localizar um dos arquivos. Clique na área para escolhê-lo.')")
         elif aceitos < len(arquivos):
-            self._janela.evaluate_js("avisar('Por enquanto, só arquivos PDF são aceitos.')")
+            self._janela.evaluate_js("avisar('Só são aceitos PDF, textos, apresentações e planilhas.')")
 
     def fila(self):
         return self._fila.estado()

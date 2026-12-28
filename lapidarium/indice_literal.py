@@ -128,7 +128,7 @@ def _termos(paginas):
     return dados
 
 
-def montar(paginas, tamanho_texto, teto):
+def montar(paginas, tamanho_texto, teto, remeter=intervalos):
     """paginas: [(número, texto)]; teto: porcentagem do tamanho do texto."""
     dados = _termos(paginas)
     total = max(1, len(paginas))
@@ -156,7 +156,7 @@ def montar(paginas, tamanho_texto, teto):
                 continue        # presente em quase tudo: não ajuda a localizar
             peso = (0.6 if len(k) == 1 else 1.4) * raridade * (1 + math.log(vezes))
         forma = max(formas, key=lambda f: (formas[f], -len(f)))
-        candidatos.append((peso, f"{forma}: {intervalos(pgs)}"))
+        candidatos.append((peso, f"{forma}: {remeter(pgs)}"))
     candidatos.sort(key=lambda c: (-c[0], c[1]))
     limite, usado, linhas = tamanho_texto * teto / 100, len("## Índice remissivo\n\n"), []
     for _, linha in candidatos:

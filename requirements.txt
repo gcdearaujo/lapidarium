@@ -3,6 +3,8 @@ cffi==2.1.1
 charset-normalizer==3.5.3
 clr_loader==0.3.1
 cryptography==51.0.1
+et_xmlfile==2.0.0
+openpyxl==3.1.5
 pdfminer.six==20260107
 pdfplumber==0.11.11
 pillow==13.0.0

@@ -62,7 +62,7 @@ class Fila:
                     item["caminho"], config.carregar(),
                     lambda feitas, total: item.update(pagina=feitas, total=total), item["cancelar"])
                 fim = {"estado": "pronto", "saida": str(destino), "resumo": resumo}
-                config.acrescentar_recente({"nome": item["nome"], "saida": str(destino), "paginas": resumo["paginas"],
+                config.acrescentar_recente({"nome": item["nome"], "saida": str(destino), "paginas": resumo["paginas"], "unidade": resumo["unidade"],
                                             "quando": datetime.now().isoformat(timespec="minutes")})
             except Cancelado:
                 fim = {"estado": "cancelado"}

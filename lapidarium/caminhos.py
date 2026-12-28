@@ -3,6 +3,7 @@ import ctypes
 import os
 import shutil
 import uuid
+import winreg
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -15,6 +16,7 @@ DADOS = Path(os.environ.get("LAPIDARIUM_DADOS")
 CONFIG = DADOS / "config.json"
 RECENTES = DADOS / "recentes.json"
 TESSDATA = DADOS / "tessdata"
+SCRIPT_OFFICE = Path(__file__).resolve().parent / "leitura" / "office.ps1"
 
 
 def documentos():
@@ -31,6 +33,27 @@ def documentos():
 
 def saida_padrao():
     return documentos() / "Lapidarium"
+
+
+def aplicativo(exe):
+    """Endereço de um aplicativo do Office, pelo registro do Windows, ou None."""
+    for raiz in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            achado = Path(winreg.QueryValue(raiz, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}").strip('"'))
+            if achado.is_file():
+                return achado
+        except OSError:
+            pass
+    return None
+
+
+def libreoffice():
+    """Endereço do soffice.exe, ou None."""
+    for base in ("ProgramFiles", "ProgramFiles(x86)"):
+        exe = Path(os.environ.get(base) or "C:/") / "LibreOffice" / "program" / "soffice.exe"
+        if exe.is_file():
+            return exe
+    return aplicativo("soffice.exe")
 
 
 def tesseract():

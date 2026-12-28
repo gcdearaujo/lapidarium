@@ -341,7 +341,7 @@ def _em_quadro(pg):
 def _titulos(doc, corpo):
     """Devolve [(nível, título, página, bloco ou None)]."""
     simples = lambda t: re.sub(r"\W+", "", t).lower()
-    if len(doc.marcadores) >= 2:
+    if len(doc.marcadores) >= 2 or doc.marcadores and doc.unidade != "p.":
         saida, usados = [], set()
         for nivel, titulo, n in doc.marcadores:
             alvo = simples(titulo)
@@ -387,7 +387,10 @@ def _titulos(doc, corpo):
 
 def tratar(doc, suprimir=True):
     """Transforma as linhas do leitor em blocos finais. Devolve os títulos para o sumário."""
-    paginacao.numerar(doc)      # antes da supressão: o número está no cabeçalho ou no rodapé
+    if doc.unidade == "aba":    # a planilha já vem pronta do leitor
+        return [(nivel, titulo, n, None) for nivel, titulo, n in doc.marcadores]
+    if doc.unidade == "p.":
+        paginacao.numerar(doc)  # antes da supressão: o número está no cabeçalho ou no rodapé
     if suprimir:
         suprimir_repetidos(doc)
     _fontes_de_destaque(doc)
