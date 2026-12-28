@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from . import VERSAO, estrutura, indice_literal, paginacao, sumario
+from . import VERSAO, afinidade, estrutura, indice_literal, paginacao, sumario
 from .leitura import Cancelado, ErroLeitura, office, pdf, planilha
 
 LEITORES = {".pdf": pdf.ler, **dict.fromkeys(office.TEXTOS + office.APRESENTACOES, office.ler),
@@ -42,7 +42,7 @@ def _corpo(doc):
     return saida, onde, por_pagina
 
 
-def montar(doc, nome_original, opcoes):
+def montar(doc, nome_original, opcoes, cancelar=None):
     """Devolve (texto do .md, resumo)."""
     titulos = estrutura.tratar(doc, opcoes["suprimir_repetidos"])
     corpo, onde, por_pagina = _corpo(doc)
@@ -61,7 +61,8 @@ def montar(doc, nome_original, opcoes):
     indice = []
     if opcoes["indice"]:
         tamanho = sum(len(l) + 1 for l in corpo)
-        indice = indice_literal.montar(por_pagina, tamanho, opcoes["indice_teto"], paginacao.remissao(doc))
+        indice = indice_literal.montar(por_pagina, tamanho, opcoes["indice_teto"], paginacao.remissao(doc),
+                                       (lambda termos: afinidade.procurar(por_pagina, termos, cancelar)) if opcoes["afins"] else None)
     # o tamanho do que vem antes do texto é conhecido, e com ele a linha exata de cada título
     linhas_sumario = ["## Sumário", "", *[""] * max(1, len(titulos)), ""] if opcoes["sumario"] else []
     antes = len(topo) + 3 + len(linhas_sumario) + 2     # 3: "como ler"; 2: "## Texto"
@@ -75,6 +76,8 @@ def montar(doc, nome_original, opcoes):
             "aba": "`[aba N: nome | linhas A-B]` marca um trecho da aba N da planilha original. A primeira coluna traz o número real da "
                    "linha, e o cabeçalho da aba se repete em cada trecho. Cite sempre a aba e a linha."}[doc.unidade]
     destino = {"p.": "às páginas N", "slide": "aos slides N", "aba": "às abas e linhas"}[doc.unidade]
+    if any(" (afins: " in l for l in indice):
+        como += " No índice, `afins` são páginas de assunto possivelmente relacionado, indicadas por semelhança e sujeitas a erro."
     ler = ["Como ler: " + como,
            (f"O índice remissivo começa na linha {antes + len(corpo) + 1}, no fim deste arquivo, e remete {destino}." if opcoes["indice"]
             else "Este arquivo foi gerado sem índice remissivo."), ""]
@@ -126,7 +129,7 @@ def converter(caminho, opcoes, andamento, cancelar):
     if not leitor:
         raise ErroLeitura("Formato não aceito.")
     doc = leitor(caminho, opcoes, andamento, cancelar)
-    texto, resumo = montar(doc, caminho.name, opcoes)
+    texto, resumo = montar(doc, caminho.name, opcoes, cancelar)
     if cancelar.is_set():
         raise Cancelado
     pasta = caminho.parent if opcoes["destino"] == "original" else opcoes["pasta_saida"]

@@ -17,6 +17,7 @@ OPCOES = {
     "sumario": (True, (True, False)),
     "indice": (True, (True, False)),
     "indice_teto": (5, (3, 5, 8)),
+    "afins": (True, (True, False)),
     "tema": ("sistema", ("claro", "escuro", "sistema")),
 }
 MAX_RECENTES = 10

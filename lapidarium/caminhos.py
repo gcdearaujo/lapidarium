@@ -16,6 +16,8 @@ DADOS = Path(os.environ.get("LAPIDARIUM_DADOS")
 CONFIG = DADOS / "config.json"
 RECENTES = DADOS / "recentes.json"
 TESSDATA = DADOS / "tessdata"
+RECURSOS = RAIZ / "recursos"          # vai no instalador; fora do git
+MODELO = RECURSOS / "modelo"
 SCRIPT_OFFICE = Path(__file__).resolve().parent / "leitura" / "office.ps1"
 
 

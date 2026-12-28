@@ -127,6 +127,7 @@ const OPCOES = [
   ["sumario", "Incluir sumário", "Lista os títulos com a página e a linha em que começam."],
   ["indice", "Incluir índice remissivo", "Lista os termos relevantes e as páginas em que aparecem."],
   ["indice_teto", "Tamanho do índice", "Limite do índice em relação ao tamanho do texto.", { 3: "Até 3%", 5: "Até 5%", 8: "Até 8%" }],
+  ["afins", "Indicar páginas afins no índice", "Aponta páginas que parecem tratar do mesmo assunto sem usar a palavra. É uma indicação, sujeita a erro."],
   ["tema", "Tema", "Aparência da janela.", { sistema: "Do sistema", claro: "Claro", escuro: "Escuro" }],
 ];
 function linhaDeOpcao(titulo, frase, controle, rotulo) {
@@ -141,7 +142,7 @@ function linhaDeOpcao(titulo, frase, controle, rotulo) {
 async function alterar(chave, valor) {
   cfg = await api.alterar(chave, valor);
   aplicarTema();
-  for (const [dependente, ligado] of [["pasta_saida", cfg.destino === "pasta"], ["indice_teto", cfg.indice]])
+  for (const [dependente, ligado] of [["pasta_saida", cfg.destino === "pasta"], ["indice_teto", cfg.indice], ["afins", cfg.indice]])
     $("op-" + dependente).disabled = !ligado;
 }
 function mostrarOpcoes() {
@@ -160,6 +161,7 @@ function mostrarOpcoes() {
       c.type = "checkbox";
       c.checked = cfg[chave];
       c.onchange = () => alterar(chave, c.checked);
+      if (chave === "afins") c.disabled = !cfg.indice;
     }
     c.id = "op-" + chave;
     return linhaDeOpcao(titulo, frase || cfg[chave], c, tipo !== "pasta");

@@ -55,12 +55,16 @@ def _executar(comando, prazo, cancelar, controle=None):
         except subprocess.TimeoutExpired:
             if not cancelar.is_set() and time.monotonic() < prazo:
                 continue
+            anotado = controle / "pid" if controle else None
+            for _ in range(75):     # o aplicativo está abrindo: espera saber qual é, para não o deixar aberto
+                if not anotado or p.poll() is not None or anotado.is_file() and anotado.read_text():
+                    break
+                time.sleep(0.2)
             _encerrar(p.pid)
             p.wait()
-            anotado = controle / "pid" if controle else None
             if anotado and anotado.is_file():
-                pid = int(anotado.read_text())
-                if not _tem_janela(pid):
+                pid = int(anotado.read_text() or 0)
+                if pid and not _tem_janela(pid):
                     _encerrar(pid)
             if cancelar.is_set():
                 raise Cancelado from None

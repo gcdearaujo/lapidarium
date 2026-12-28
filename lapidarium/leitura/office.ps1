@@ -12,7 +12,7 @@ try {
     $app = New-Object -ComObject $classe
     $novos = @(Get-Process $programa -ErrorAction SilentlyContinue | Where-Object { $antes -notcontains $_.Id } | ForEach-Object { $_.Id })
     $nosso = $novos.Count -eq 1
-    if ($nosso) { [IO.File]::WriteAllText("$Controle\pid", [string]$novos[0]) }
+    [IO.File]::WriteAllText("$Controle\pid", [string]$(if ($nosso) { $novos[0] } else { 0 }))
     $seguranca = $app.AutomationSecurity
     $app.AutomationSecurity = 3          # macros desativadas
     if ($Modo -eq "texto") {

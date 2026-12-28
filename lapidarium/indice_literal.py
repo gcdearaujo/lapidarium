@@ -25,6 +25,7 @@ exemplo tipo tipos geral gerais seguinte seguintes presente presentes referido r
 respectivas dito dita grande grandes maior menor novo nova bom boa primeiro primeira segundo segunda terceiro terceira dois duas
 três quatro cinco seis sete oito nove dez total sentido relação razão base texto documento janeiro fevereiro março abril maio
 junho julho agosto setembro outubro novembro dezembro""".split())
+PESO_ALTO = 4.0             # palavra única que merece a busca de páginas afins
 LIGACAO = {"de", "da", "do", "das", "dos", "e"}
 
 _NUM = r"\d[\d.]*(?:[º°ª])?(?:-[A-Z]\b)?"
@@ -128,8 +129,10 @@ def _termos(paginas):
     return dados
 
 
-def montar(paginas, tamanho_texto, teto, remeter=intervalos):
-    """paginas: [(número, texto)]; teto: porcentagem do tamanho do texto."""
+def montar(paginas, tamanho_texto, teto, remeter=intervalos, afins=None):
+    """paginas: [(número, texto)]; teto: porcentagem do tamanho do texto.
+
+    afins: função que recebe [(termo, páginas)] e devolve {termo: [páginas afins]}."""
     dados = _termos(paginas)
     total = max(1, len(paginas))
     nomes = {k[1:] for k, d in dados.items() if d[3] == "nome"}
@@ -156,14 +159,27 @@ def montar(paginas, tamanho_texto, teto, remeter=intervalos):
                 continue        # presente em quase tudo: não ajuda a localizar
             peso = (0.6 if len(k) == 1 else 1.4) * raridade * (1 + math.log(vezes))
         forma = max(formas, key=lambda f: (formas[f], -len(f)))
-        candidatos.append((peso, f"{forma}: {remeter(pgs)}"))
-    candidatos.sort(key=lambda c: (-c[0], c[1]))
-    limite, usado, linhas = tamanho_texto * teto / 100, len("## Índice remissivo\n\n"), []
-    for _, linha in candidatos:
+        candidatos.append((peso, forma, f"{forma}: {remeter(pgs)}", pgs, tipo == "expr" and (len(k) > 1 or peso >= PESO_ALTO)))
+    candidatos.sort(key=lambda c: (-c[0], c[2]))
+    limite = tamanho_texto * teto / 100
+    linhas = _escolher([c[2] for c in candidatos], limite)
+    if afins:
+        escolhidas = set(linhas)
+        achados = afins([(c[1], c[3]) for c in candidatos if c[4] and c[2] in escolhidas])
+        if achados:             # o teto abrange as remissões: a escolha é refeita com elas
+            linhas = _escolher([c[2] + (f" (afins: {remeter(achados[c[1]])})" if c[4] and c[1] in achados else "")
+                                for c in candidatos], limite)
+    return sorted(linhas, key=lambda l: (sem_acento(l.split(": ")[0]), l))
+
+
+def _escolher(candidatos, limite):
+    """As linhas de maior peso que cabem no limite."""
+    usado, linhas = len("## Índice remissivo\n\n"), []
+    for linha in candidatos:
         if usado + len(linha) + 3 > limite:
             if limite - usado < 12:
                 break
             continue
         linhas.append(linha)
         usado += len(linha) + 3      # "- " e a quebra de linha também contam
-    return sorted(linhas, key=lambda l: (sem_acento(l.split(": ")[0]), l))
+    return linhas
