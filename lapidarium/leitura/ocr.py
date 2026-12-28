@@ -79,8 +79,10 @@ def _palavras(imagem, idioma, dpi, cancelar):
         if r["level"] != "5" or not texto:
             continue
         conf = float(r["conf"])
-        if conf <= 0 or (conf < 50 and not any(c.isalnum() for c in texto)):
-            continue            # traços e manchas, não texto
+        # Só traços e manchas saem. Palavra certa pode vir com confiança zero (códigos, por exemplo):
+        # descartá-la seria perder texto sem aviso.
+        if conf < 50 and not any(c.isalnum() for c in texto):
+            continue
         x, y, l, a = (int(r[k]) for k in ("left", "top", "width", "height"))
         achadas.append((texto, x, y, x + l, y + a, altura_linha))
         soma += conf * len(texto)

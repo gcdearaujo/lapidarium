@@ -1,4 +1,8 @@
+import threading
+
 from apoio import BASE, imagem, paragrafo, texto_da_pagina
+
+from lapidarium.leitura import ocr
 
 
 def test_cabecalho_e_rodape_suprimidos(criar, converter):
@@ -27,6 +31,13 @@ def test_duas_colunas(criar, converter):
     assert BASE.strip() in md
 
 
+def test_letra_desenhada_duas_vezes(criar, converter):
+    def desenhar(c, n):
+        for desvio in (0, 0.4):
+            c.drawString(70 + desvio, 700, "Topázio imperial, passo a passo")
+    assert "\nTopázio imperial, passo a passo\n" in converter(criar(desenhar, 1))
+
+
 def test_itens_de_lista_separados(criar, converter):
     def desenhar(c, n):
         for i, l in enumerate(["• primeira lavagem", "• segunda lavagem", "a) polimento fino"]):
@@ -51,3 +62,10 @@ def test_ocr_e_pagina_mista(criar, converter):
     for trecho in ("Granada vermelha", "prepara o disco", "Carimbo sobreposto", "Turmalina"):
         assert p2.count(trecho) == 1
     assert "paginas_com_ocr: 2 (1-2)" in md
+
+
+def test_palavra_com_confianca_zero_e_conservada(monkeypatch):
+    topo = "level page_num block_num par_num line_num word_num left top width height conf text".split()
+    linhas = [["5", *"1 1 1 1 1 10 10 50 12".split(), conf, t] for conf, t in (("0.0", "AB144x"), ("95.0", "rubi"), ("0.0", "~"))]
+    monkeypatch.setattr(ocr, "_tesseract", lambda *a: "\n".join("\t".join(l) for l in [topo, *linhas]))
+    assert [p[0] for p in ocr._palavras(None, "por", 300, threading.Event())[0]] == ["AB144x", "rubi"]

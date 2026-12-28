@@ -158,12 +158,12 @@ def montar(paginas, tamanho_texto, teto):
         forma = max(formas, key=lambda f: (formas[f], -len(f)))
         candidatos.append((peso, f"{forma}: {intervalos(pgs)}"))
     candidatos.sort(key=lambda c: (-c[0], c[1]))
-    limite, usado, linhas = tamanho_texto * teto / 100, 0, []
+    limite, usado, linhas = tamanho_texto * teto / 100, len("## Índice remissivo\n\n"), []
     for _, linha in candidatos:
-        if usado + len(linha) + 1 > limite:
+        if usado + len(linha) + 3 > limite:
             if limite - usado < 12:
                 break
             continue
         linhas.append(linha)
-        usado += len(linha) + 1
+        usado += len(linha) + 3      # "- " e a quebra de linha também contam
     return sorted(linhas, key=lambda l: (sem_acento(l.split(": ")[0]), l))

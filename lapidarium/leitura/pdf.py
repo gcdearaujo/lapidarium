@@ -56,6 +56,21 @@ def _negrito(chars):
     return sum(bool(re.search(r"bold|black|heavy|demi", c["fontname"], re.I)) for c in chars) > len(chars) / 2
 
 
+def _sem_duplicadas(pg):
+    """Retira a letra desenhada duas vezes no mesmo lugar, truque usado para simular negrito."""
+    vistas, repetidas = {}, set()
+    for c in pg.chars:
+        x, y = round(c["x0"]), round(c["top"])
+        for i in (x - 1, x, x + 1):
+            for j in (y - 1, y, y + 1):
+                o = vistas.get((c["text"], i, j))
+                if o and abs(o["x0"] - c["x0"]) <= 1 and abs(o["top"] - c["top"]) <= 1 and o["size"] == c["size"]:
+                    repetidas.add(id(c))
+        if id(c) not in repetidas:
+            vistas[c["text"], x, y] = c
+    return pg.filter(lambda o: id(o) not in repetidas) if repetidas else pg
+
+
 def _extrair(pg, dx, dy, **opcoes):
     saida = []
     for w in pg.extract_words(x_tolerance_ratio=0.17, return_chars=True, **opcoes):
@@ -304,7 +319,7 @@ def ler(caminho, opcoes, andamento=lambda feitas, total: None, cancelar=None):
                             pg = pg.crop(caixa, strict=False)
                         areas = _imagens(pg, dx, dy, largura, altura)
                         if opcoes["ocr"] != "todas":
-                            pg = pg.dedupe_chars()
+                            pg = _sem_duplicadas(pg)
                             retas = pg.filter(lambda o: o["object_type"] != "char" or o["upright"])
                             palavras = _extrair(retas, dx, dy)
                             laterais = _laterais(pg, dx, dy)

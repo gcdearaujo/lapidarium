@@ -13,4 +13,4 @@ def test_ordem_intervalos_e_teto():
     texto = sum(len(t) for _, t in paginas)
     for teto in (3, 5, 8):
         curto = indice_literal.montar(paginas, texto, teto)
-        assert curto and sum(len(l) + 1 for l in curto) <= texto * teto / 100
+        assert curto and len("## Índice remissivo\n\n") + sum(len(f"- {l}\n") for l in curto) <= texto * teto / 100
