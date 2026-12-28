@@ -26,6 +26,10 @@ _pdfium = threading.Lock()  # o PDFium não admite chamadas simultâneas
 
 def _legivel(texto):
     """Falso quando o texto nativo está corrompido (fonte sem mapa de caracteres, por exemplo)."""
+    # símbolo isolado sem nome na fonte é marcador de lista, não texto corrompido
+    limpo, marcadores = re.subn(r"(?<!\S)(?:\(cid:\d+\)|[\ue000-\uf8ff])(?!\S)", "", texto)
+    if marcadores <= 0.35 * len(texto.split()):
+        texto = limpo
     letras = [c for c in texto if not c.isspace()]
     if not letras:
         return True
@@ -258,7 +262,8 @@ def ler(caminho, opcoes, andamento=lambda feitas, total: None, cancelar=None):
                             lidas = []
                     elif not lidas:
                         continue
-                    elif conf < 40:
+                    elif conf < 40 and (len(lidas) < 8 or (area[2] - area[0]) * (area[3] - area[1])
+                                        < 0.4 * pagina.largura * pagina.altura):
                         pagina.avisos.append("[imagem sem texto legível]")
                         continue
                     ox, oy = area[:2] if area else (0, 0)

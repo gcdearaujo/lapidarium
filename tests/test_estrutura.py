@@ -27,6 +27,13 @@ def test_duas_colunas(criar, converter):
     assert BASE.strip() in md
 
 
+def test_itens_de_lista_separados(criar, converter):
+    def desenhar(c, n):
+        for i, l in enumerate(["• primeira lavagem", "• segunda lavagem", "a) polimento fino"]):
+            c.drawString(90, 700 - 15 * i, l)
+    assert "\n\n- primeira lavagem\n\n- segunda lavagem\n\na) polimento fino\n" in converter(criar(desenhar, 1))
+
+
 def test_ocr_e_pagina_mista(criar, converter):
     def desenhar(c, n):
         if n == 1:

@@ -46,7 +46,7 @@ def montar(doc, nome_original, opcoes):
     titulos = estrutura.tratar(doc, opcoes["suprimir_repetidos"])
     corpo, onde, por_pagina = _corpo(doc)
     com_ocr = [p.numero for p in doc.paginas if p.ocr]
-    duvidosas = [p.numero for p in doc.paginas if p.sem_texto
+    duvidosas = [p.numero for p in doc.paginas if p.sem_texto or p.avisos
                  or p.confianca is not None and p.confianca < CONFIANCA_MINIMA]
     titulo = doc.titulo or next((t[1] for t in titulos if t[2] == 1), "") or Path(nome_original).stem
     lista = lambda ns: f"{len(ns)} ({paginacao.intervalos(ns)})" if ns else "0"

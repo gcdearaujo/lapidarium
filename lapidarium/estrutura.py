@@ -9,7 +9,8 @@ from statistics import median
 from . import paginacao
 from .leitura import Bloco
 
-MARCADOR = re.compile(r"^[•●▪◦‣■□○➢✓\uf0b7\uf0a7\uf0d8\uf02d]\s*")
+MARCADOR = re.compile(r"^(?:[•●▪◦‣■□○➢✓\uf0b7\uf0a7\uf0d8\uf02d]\s*|\(cid:\d+\)\s+)")   # (cid:N): símbolo sem nome na fonte
+ALINEA = re.compile(r"^(?:\(?[a-z]{1,2}\)|[-–—*])\s")
 ITEM = re.compile(r"^(?:[-–—]\s|\(?[a-z]{1,2}\)\s|\(?\d{1,3}\)\s|\d{1,3}(?:\.\d{1,3})*[.\-–]?\s+(?=[A-ZÀ-Ý\"“])"
                   r"|[IVXLC]{1,6}\s?[-–—.)]\s|(?:Art|§)\.?\s*\d+)")
 NUMERACAO = re.compile(r"^(\d{1,2}(?:\.\d{1,2})*)\.?\s*[-–—]?\s+\D|^([IVXL]{1,6})\s?[-–—.]\s*\S")
@@ -185,7 +186,7 @@ def _novo_paragrafo(bloco, p, l, passo, folga):
         return True
     if abs(l.tamanho - p.tamanho) > folga * max(l.tamanho, p.tamanho):
         return True
-    if MARCADOR.match(l.texto) or (ITEM.match(l.texto) and not segue):
+    if MARCADOR.match(l.texto) or ALINEA.match(l.texto) or (ITEM.match(l.texto) and not segue):
         return True
     if _centrada(l) and _centrada(p) and l.negrito == p.negrito and _maiusculas(l.texto) == _maiusculas(p.texto):
         return False
