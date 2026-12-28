@@ -14,6 +14,7 @@ Quando um documento não pode ser convertido, a fila mostra o motivo, e os demai
 | Não foi possível abrir este arquivo | Veja se ele abre no próprio aplicativo; se abrir, salve-o com outro nome e tente de novo |
 | O aplicativo do Office demorou demais | Abra o Word, o Excel ou o PowerPoint, feche as janelas de aviso que houver e tente de novo |
 | Sem permissão para ler o arquivo ou gravar na pasta de saída | Escolha outra pasta de saída nas Configurações |
+| Ocorreu um erro inesperado neste arquivo (código: …) | Avise pela página do projeto e copie o código, que indica o ponto do programa em que houve a falha e nada diz sobre o documento |
 | A conferência da paginação falhou | O arquivo não foi gravado, para não entregar páginas erradas; avise pela página do projeto |
 
 ## Muitas páginas com leitura duvidosa

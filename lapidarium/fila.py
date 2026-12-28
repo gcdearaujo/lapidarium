@@ -2,6 +2,7 @@
 import itertools
 import logging
 import threading
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +11,12 @@ from .leitura import Cancelado, ErroLeitura
 from .paginacao import ErroPaginacao
 
 registro = logging.getLogger(__name__)
+
+
+def onde(erro):
+    """Código curto do erro, sem nada do documento: o tipo, o arquivo do programa e a linha."""
+    ponto = traceback.extract_tb(erro.__traceback__)[-1]
+    return f"{type(erro).__name__}, {Path(ponto.filename).name}, {ponto.lineno}"
 
 
 class Fila:
@@ -73,8 +80,8 @@ class Fila:
             except OSError as e:
                 if fim["estado"] != "pronto":
                     fim["mensagem"] = f"Não foi possível ler ou gravar o arquivo ({e.strerror or 'erro de disco'})."
-            except Exception:
+            except Exception as e:
                 registro.exception("Falha inesperada na conversão")
-                fim["mensagem"] = "Ocorreu um erro inesperado neste arquivo. Os demais continuam."
+                fim["mensagem"] = f"Ocorreu um erro inesperado neste arquivo (código: {onde(e)}). Os demais continuam."
             with self._aviso:
                 item.update(fim)

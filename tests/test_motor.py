@@ -1,5 +1,6 @@
 """O leitor sem janela, usado por outros programas, e a ordem das linhas que saem do OCR."""
 import math
+import random
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -46,7 +47,7 @@ def test_tabela_sem_moldura_nao_se_divide_em_colunas():
         for x, t in ((60, "01/03/2026"), (150, "Compra"), (190, "de"), (205, "lixa"), (330, "1037"), (420, "120,01"), (500, "8.949,10")):
             itens.append(Palavra(t, x, 100 + 18 * i, x + 5 * len(t), 110 + 18 * i, 10))
     linhas = [b.texto for b in estrutura.linhas(itens)]
-    assert linhas == ["01/03/2026 Compra de lixa 1037 120,01 8.949,10"] * 20
+    assert linhas == ["01/03/2026   Compra de lixa   1037   120,01   8.949,10"] * 20
 
 
 def test_linhas_curvas_da_fotografia_nao_se_misturam():
@@ -57,3 +58,26 @@ def test_linhas_curvas_da_fotografia_nao_se_misturam():
             x = 60 + 50 * j + 9 * (i % 4)
             itens.append(Palavra(f"l{i}p{j}", x, y, x + 40, y + 10, 10, linha=2 * i + (j > 4) + 1))
     assert [b.texto for b in estrutura.linhas(itens)] == [" ".join(f"l{i}p{j}" for j in range(9)) for i in range(12)]
+
+
+def test_justificado_nao_vira_tabela_e_coluna_centralizada_vira():
+    justificado, sorteio = [], random.Random(5)
+    for i in range(40):         # palavras de tamanhos variados e vãos largos, iguais dentro de cada linha
+        tamanhos = [5 * sorteio.randint(1, 9) for _ in range(11)]
+        vao, x = (475 - sum(tamanhos)) / 10, 60
+        for t in tamanhos:
+            justificado.append(Palavra("p" * (t // 5), x, 100 + 15 * i, x + t, 110 + 15 * i, 10))
+            x += t + vao
+    assert {b.tipo for b in estrutura.linhas(justificado)} == {"linha"}
+    centro = [Palavra(t, c - 3 * len(t), 100 + 15 * i, c + 3 * len(t), 110 + 15 * i, 10)
+              for i, par in enumerate((("Fulano", "Beltrana"), ("Mestre", "Encarregada"), ("Oficina", "Loja"))) for c, t in zip((150, 420), par)]
+    assert [b.texto for b in estrutura.linhas(centro)] == ["Fulano   Beltrana", "Mestre   Encarregada", "Oficina   Loja"]
+
+
+def test_extrato_sai_linha_a_linha_no_md(criar, converter):
+    def desenhar(c, n):
+        for i in range(25):
+            for x, t in ((60, f"{i + 1:02d}/03/2026"), (140, "Compra de lixa"), (330, str(1000 + i)), (430, f"{i * 37},10")):
+                c.drawString(x, 780 - 16 * i, t)
+    md = converter(criar(desenhar, 1), indice=False)
+    assert "\n02/03/2026   Compra de lixa   1001   37,10\n03/03/2026   Compra de lixa   1002   74,10\n" in md

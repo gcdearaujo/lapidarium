@@ -16,6 +16,10 @@ Porque a citação usa a posição da página no arquivo, que nunca se repete ne
 
 Não. Só sai o texto que houver dentro delas.
 
+## Como saem as tabelas?
+
+A tabela com linhas de grade simples sai como tabela em Markdown. A que não tem moldura, como a de muitos extratos, sai com uma linha do documento em cada linha e três espaços entre as colunas. Se uma célula ocupa mais de uma linha, a continuação vem na linha seguinte.
+
 ## O programa lê letra de mão?
 
 Muito mal. O reconhecimento foi feito para letra impressa. Trechos manuscritos costumam receber o aviso de leitura duvidosa.

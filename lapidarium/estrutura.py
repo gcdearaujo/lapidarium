@@ -70,11 +70,52 @@ def _filas_do_ocr(itens):
     return sorted(saida, key=altura)
 
 
+def _celulas(f):
+    """Divide a fila nos vãos grandes, que separam as colunas de uma tabela."""
+    partes = [[f[0]]]
+    for a, b in zip(f, f[1:]):
+        if b.x0 - a.x1 > 1.5 * max(a.tamanho, b.tamanho):
+            partes.append([])
+        partes[-1].append(b)
+    return partes
+
+
+def _tabela_sem_moldura(fs):
+    """Posições das filas que formam tabela: ao menos três, próximas, com as colunas alinhadas entre si."""
+    celulas = {}
+    for i, f in enumerate(fs):
+        if f[0].tipo == "palavra":
+            c = _celulas(f)
+            marcador = len(c) == 2 and len(c[0]) == 1 and re.fullmatch(r"\W|\(?\w{1,4}[.)–-]", c[0][0].texto)
+            if len(c) > 1 and not marcador:
+                celulas[i] = c
+
+    def alinhadas(a, b):
+        # começo, fim ou meio na mesma posição
+        lugares = lambda c: [(x[0].x0, x[-1].x1, (x[0].x0 + x[-1].x1) / 2) for x in c[1:]]
+        folga, de_b = 0.35 * a[0][0].tamanho, lugares(b)
+        iguais = sum(any(abs(p - q) <= folga for y in de_b for p, q in zip(x, y)) for x in lugares(a))
+        return iguais >= (1 if justificada(a) or justificada(b) else 0.6) * min(len(a) - 1, len(b) - 1)
+
+    def justificada(c):         # no texto justificado, por mais largos que sejam, os vãos da linha são iguais
+        vaos = [y[0].x0 - x[-1].x1 for x, y in zip(c, c[1:])]
+        return len(vaos) > 2 and max(vaos) - min(vaos) <= 0.2 * c[0][0].tamanho
+    achadas, corrente = set(), []
+    for i in celulas:
+        # entre duas linhas da tabela pode haver a continuação de uma célula
+        if corrente and i - corrente[-1] <= 3 and alinhadas(celulas[corrente[-1]], celulas[i]):
+            corrente.append(i)
+        else:
+            corrente = [i]
+        if len(corrente) >= 3:
+            achadas.update(j for j in range(corrente[0], i + 1) if fs[j][0].tipo == "palavra")
+    return achadas
+
+
 def _corrido(fs):
     """Texto corrido tem várias palavras seguidas; na tabela sem moldura e na ficha, um vão grande separa cada uma ou duas.
     Dividir a tabela em colunas separaria a data do valor."""
-    vaos = sum(b.x0 - a.x1 > 1.5 * max(a.tamanho, b.tamanho) for f in fs for a, b in zip(f, f[1:]))
-    return sum(len(p.texto.split()) for f in fs for p in f) >= 3.5 * (len(fs) + vaos)
+    return sum(len(p.texto.split()) for f in fs for p in f) >= 3.5 * sum(len(_celulas(f)) for f in fs)
 
 
 def _colunas(fs):
@@ -138,14 +179,17 @@ def _ordenar(itens):
                 + _ordenar([p for p in meio if p.x0 >= x]) + _ordenar(plano(fs[j:])))
     x0s, x1s = sorted(f[0].x0 for f in fs), sorted(f[-1].x1 for f in fs)
     regiao = (x0s[len(x0s) // 10], x1s[-1 - len(x1s) // 10])
+    tabela = _tabela_sem_moldura(fs)
     saida = []
-    for f in fs:
+    for i, f in enumerate(fs):
         letras = sum(len(p.texto) for p in f)
         tam = next(p.tamanho for p in sorted(f, key=lambda p: -len(p.texto)))
         fontes = Counter()
         for p in f:
             fontes[p.fonte] += len(p.texto)
-        saida.append(Bloco("linha" if f[0].tipo == "palavra" else f[0].tipo, " ".join(p.texto for p in f),
+        tipo = "linha_tabela" if i in tabela else "linha" if f[0].tipo == "palavra" else f[0].tipo
+        texto = ("   " if i in tabela else " ").join(" ".join(p.texto for p in c) for c in _celulas(f))
+        saida.append(Bloco(tipo, texto,
                            f[0].x0, min(p.y0 for p in f), f[-1].x1, max(p.y1 for p in f), tam,
                            sum(len(p.texto) for p in f if p.negrito) > letras / 2, regiao=regiao,
                            fonte=fontes.most_common(1)[0][0], palavras=f))

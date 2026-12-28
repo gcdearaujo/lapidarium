@@ -2,11 +2,13 @@
 
 O Lapidarium funciona no Windows 10 e no Windows 11, de 64 bits. O instalador traz tudo de que o programa precisa e não pede senha de administrador.
 
+A janela é desenhada por um componente gratuito da Microsoft, o WebView2, que já vem no Windows 11 e na maior parte dos computadores com Windows 10. Se ele faltar, o Lapidarium avisa ao abrir e mostra onde baixá-lo.
+
 ![As etapas da instalação](imagens/instalacao.svg)
 
 ## Instalar, passo a passo
 
-1. Abra o arquivo `Lapidarium-1.0.1-instalador.exe`.
+1. Abra o arquivo `Lapidarium-1.0.2-instalador.exe`.
 2. Se o Windows mostrar um aviso azul, siga a orientação do tópico seguinte.
 3. Escolha se deseja um atalho na área de trabalho e clique em **Avançar**.
 4. Clique em **Instalar** e aguarde.

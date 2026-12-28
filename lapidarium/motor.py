@@ -64,6 +64,6 @@ def ler_imagem(imagem, dpi, idioma="por", cancelar=None):
         pes = sorted(w.y1 for w in bloco.palavras)
         base = pes[len(pes) // 4]           # descontada a perna de letras como "p" e "ç"
         a, b = (_de_volta((x * p, base * p), giros) for x in (bloco.x0, bloco.x1))
-        linhas.append(Linha(bloco.texto, palavras, ((a[0] / k, a[1] / k), (b[0] / k, b[1] / k)),
+        linhas.append(Linha(" ".join(w.texto for w in bloco.palavras), palavras, ((a[0] / k, a[1] / k), (b[0] / k, b[1] / k)),
                             (base - bloco.y0) * p / k))
     return Folha(linhas, conf, falta)

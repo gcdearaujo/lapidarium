@@ -1,5 +1,12 @@
 # Registro de versões
 
+## 1.0.2 — 28/12/2026
+
+- Tabela sem moldura, ficha de cadastro e sumário impresso saem com uma linha do documento em cada linha e as colunas separadas. Na 1.0.1, cada linha já era lida inteira, mas se juntava às vizinhas em um só parágrafo.
+- Aviso em português, com o endereço para baixar, quando falta ao Windows o componente que desenha a janela (WebView2).
+- O erro inesperado passa a trazer um código curto, útil para avisar do problema, sem nada do documento.
+- Nova apresentação do programa na aba Sobre e no GitHub.
+
 ## 1.0.1 — 28/12/2026
 
 - Páginas digitalizadas tortas são endireitadas antes da leitura. Até aqui, com cerca de 1 grau de inclinação, trechos da mesma linha saíam trocados, sem aviso.

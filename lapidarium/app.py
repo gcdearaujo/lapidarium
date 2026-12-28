@@ -16,6 +16,7 @@ from . import VERSAO, caminhos, config, manual, montagem
 from .fila import Fila
 
 REPOSITORIO = "https://github.com/gcdearaujo/lapidarium"
+WEBVIEW2 = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 
 
 def _escuro(tema):
@@ -26,6 +27,25 @@ def _escuro(tema):
             return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
     except OSError:
         return False
+
+
+def _tem_webview2():
+    """Componente do Windows que desenha a janela. O Windows 11 já o traz; no 10, pode faltar."""
+    chave = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+    for raiz, antes in ((winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node"), (winreg.HKEY_LOCAL_MACHINE, "SOFTWARE"),
+                        (winreg.HKEY_CURRENT_USER, "Software")):
+        try:
+            with winreg.OpenKey(raiz, f"{antes}\\{chave}") as k:
+                if winreg.QueryValueEx(k, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def mensagem(texto, pergunta=False):
+    """Caixa de mensagem do Windows, para quando a janela do programa não pode ser aberta."""
+    return ctypes.windll.user32.MessageBoxW(None, texto, "Lapidarium", 0x24 if pergunta else 0x10) == 6     # 6: Sim
 
 
 class Soltos(list):
@@ -181,6 +201,11 @@ class Api:
 
 
 def abrir():
+    if not _tem_webview2() and mensagem(
+            "O Lapidarium usa o WebView2, um componente gratuito da Microsoft, que não foi encontrado neste computador.\n\n"
+            "Deseja abrir a página da Microsoft para baixá-lo? Depois de instalá-lo, abra o Lapidarium de novo.", True):
+        webbrowser.open(WEBVIEW2)
+        return
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lapidarium")
     except (AttributeError, OSError):

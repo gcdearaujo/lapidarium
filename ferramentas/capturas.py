@@ -1,6 +1,6 @@
 """Capturas de tela do manual, nos dois temas, com documentos inventados e pastas fictícias.
 
-Uso: capturas.py PASTA_DE_TRABALHO. A pasta vira a unidade L: durante a captura, para não mostrar endereço real."""
+Uso: capturas.py PASTA_DE_TRABALHO [TELA ...]. Sem o nome das telas, refaz todas. A pasta vira a unidade L: durante a captura, para não mostrar endereço real."""
 import json
 import os
 import subprocess
@@ -62,6 +62,8 @@ def main(janela, api):
         fim.wait(20)
 
     def temas(nome):
+        if sys.argv[2:] and nome not in sys.argv[2:]:
+            return
         for tema in ("claro", "escuro"):
             js(f"alterar('tema', '{tema}')")
             foto(f"{nome}-{tema}")
