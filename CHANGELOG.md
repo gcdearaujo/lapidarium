@@ -1,5 +1,10 @@
 # Registro de versões
 
+## 1.0.3 — 28/12/2026
+
+- Página digitalizada de lado é lida por inteiro, seja qual for o lado. Até aqui, virada para um deles (com o texto correndo de cima para baixo), as linhas saíam embaralhadas, sem aviso.
+- Página totalmente em branco deixa de passar pela leitura óptica, o que poupa tempo.
+
 ## 1.0.2 — 28/12/2026
 
 - Tabela sem moldura, ficha de cadastro e sumário impresso saem com uma linha do documento em cada linha e as colunas separadas. Na 1.0.1, cada linha já era lida inteira, mas se juntava às vizinhas em um só parágrafo.

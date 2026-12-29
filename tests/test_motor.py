@@ -37,8 +37,17 @@ def test_posicao_volta_para_a_imagem_recebida():
             assert 0 <= x0 < x1 <= img.width and 0 <= y0 < y1 <= img.height
 
 
-def test_folha_em_branco():
-    assert motor.ler_imagem(Image.new("RGB", (1000, 1400), "white"), 120).linhas == []
+def test_folha_deitada_para_qualquer_lado():
+    certo = motor.ler_imagem(_folha(), 200).texto
+    for giro in (90, 180, 270):
+        assert motor.ler_imagem(_folha().rotate(giro, expand=True), 200).texto == certo, giro
+
+
+def test_folha_em_branco(monkeypatch):
+    from lapidarium.leitura import ocr
+    monkeypatch.setattr(ocr, "_tesseract", lambda *a: (_ for _ in ()).throw(AssertionError("não há o que ler")))
+    folha = motor.ler_imagem(Image.new("RGB", (1000, 1400), "white"), 120)
+    assert folha.linhas == [] and not folha.falta
 
 
 def test_tabela_sem_moldura_nao_se_divide_em_colunas():

@@ -167,23 +167,34 @@ def _reler(imagem, idioma, dpi, cancelar, achadas, conf):
     return achadas, conf, fora >= FALTA[0] and parte >= FALTA[1]
 
 
+def _em_pe(achadas):
+    """Se as palavras estão mais altas que largas: a folha está deitada, ainda que a leitura tenha saído confiante."""
+    longas = [p for p in achadas if len(p[0]) >= 4]
+    return len(longas) >= 5 and sum(p[4] - p[2] > p[3] - p[1] for p in longas) > len(longas) / 2
+
+
 def ler(imagem, idioma, dpi, cancelar, girar=True):
     """Lê a imagem. Devolve (palavras em pontos, confiança, tamanho da imagem em pontos, se pode faltar texto, giros).
 
-    A página é endireitada antes. Só quando a leitura sai ruim é que se procura saber se ela está girada.
-    Os giros são os que levaram da imagem recebida à lida: (graus, tamanho antes, tamanho depois), em pixels."""
+    A página é endireitada antes. Só quando a leitura sai ruim, ou com as palavras em pé, é que se procura saber se ela
+    está girada. Os giros são os que levaram da imagem recebida à lida: (graus, tamanho antes, tamanho depois),
+    em pixels."""
+    menor, maior = imagem.getextrema() if imagem.mode == "L" else (0, 255)
+    if menor == maior:                          # página toda de uma cor: nada a ler
+        return [], 0.0, (imagem.width * 72 / dpi, imagem.height * 72 / dpi), False, []
     original = imagem
     imagem, torta = preparo.endireitar(original)
     giros = [(torta, original.size, imagem.size)]
     achadas, conf = _palavras(imagem, idioma, dpi, cancelar)
-    if girar and (conf < 75 or len(achadas) < 5):
+    em_pe = _em_pe(achadas)
+    if girar and (conf < 75 or len(achadas) < 5 or em_pe):
         osd = _tesseract(imagem, cancelar, "-l", "osd", "--psm", "0", "--dpi", str(round(dpi)))
         graus = next((int(l.split(":")[1]) for l in osd.splitlines() if l.startswith("Rotate:")), 0)
         if graus:
             deitada = original.rotate(-graus, expand=True, fillcolor=255)
             girada, torta = preparo.endireitar(deitada)
             novas, nova = _palavras(girada, idioma, dpi, cancelar)
-            if nova > conf and len(novas) >= len(achadas) / 2:
+            if (nova > conf or em_pe and nova > conf - 10) and len(novas) >= len(achadas) / 2:
                 imagem, achadas, conf = girada, novas, nova
                 giros = [(-graus, original.size, deitada.size), (torta, deitada.size, girada.size)]
     falta = False

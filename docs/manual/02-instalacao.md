@@ -8,7 +8,7 @@ A janela é desenhada por um componente gratuito da Microsoft, o WebView2, que j
 
 ## Instalar, passo a passo
 
-1. Abra o arquivo `Lapidarium-1.0.2-instalador.exe`.
+1. Abra o arquivo `Lapidarium-1.0.3-instalador.exe`.
 2. Se o Windows mostrar um aviso azul, siga a orientação do tópico seguinte.
 3. Escolha se deseja um atalho na área de trabalho e clique em **Avançar**.
 4. Clique em **Instalar** e aguarde.
